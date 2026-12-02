@@ -25,11 +25,10 @@
     .hero-box {
       max-width: 620px;
       width: 100%;
-      background: rgba(5, 8, 7, 0.78);
+      background: rgba(5, 8, 7, 0.92);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 2.75rem 2rem;
-      backdrop-filter: blur(8px);
       box-shadow: 0 0 40px rgba(0, 255, 65, 0.12);
     }
 
@@ -50,25 +49,110 @@
     .pill-choices {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
+      gap: 1.75rem 1.25rem;
+      margin-bottom: 1.75rem;
     }
 
     .pill-option {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.65rem;
     }
 
     .pill-caption {
       font-family: var(--font-mono);
       font-size: 0.78rem;
       color: var(--text-muted);
+      max-width: 16rem;
     }
 
-    .pill-option .btn {
-      width: 100%;
+    .pill-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: inherit;
+      outline: none;
+      border-radius: 16px;
+      padding: 0.35rem 0.5rem 0.15rem;
+    }
+
+    .pill-link:focus-visible {
+      outline: 2px solid var(--matrix-green);
+      outline-offset: 4px;
+    }
+
+    .pill-stage {
+      position: relative;
+      width: 210px;
+      height: 110px;
+      display: grid;
+      place-items: center;
+    }
+
+    .pill-canvas {
+      width: 200px;
+      height: 96px;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      transition: filter 0.28s ease, transform 0.28s ease;
+      animation: pill-float 3.2s ease-in-out infinite;
+    }
+
+    .pill-option:nth-child(2) .pill-canvas {
+      animation-delay: -1.6s;
+    }
+
+    .pill-link:hover .pill-canvas,
+    .pill-link:focus-visible .pill-canvas {
+      filter:
+        drop-shadow(0 0 5px rgba(0, 255, 65, 1))
+        drop-shadow(0 0 14px rgba(0, 255, 65, 0.85))
+        drop-shadow(0 0 28px rgba(0, 255, 65, 0.5));
+      transform: scale(1.05);
+      animation-duration: 1.4s;
+    }
+
+    .pill-name {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .pill-blue-name { color: #93c5fd; }
+    .pill-red-name { color: #fca5a5; }
+
+    .pill-shadow {
+      width: 124px;
+      height: 12px;
+      margin-top: -0.55rem;
+      border-radius: 999px;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.5), transparent 70%);
+      filter: blur(1px);
+      opacity: 0.85;
+      transition: box-shadow 0.28s ease, opacity 0.28s ease;
+    }
+
+    .pill-link:hover .pill-shadow,
+    .pill-link:focus-visible .pill-shadow {
+      opacity: 1;
+      box-shadow: 0 0 18px rgba(0, 255, 65, 0.45);
+    }
+
+    @keyframes pill-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pill-canvas { animation: none; }
+      .pill-link:hover .pill-canvas,
+      .pill-link:focus-visible .pill-canvas { transform: scale(1.05); }
     }
   </style>
 </head>
@@ -81,14 +165,22 @@
       <p class="hero-subtitle">Choose wisely, there is no turning back.</p>
 
       <div class="pill-choices">
-        <div class="pill-option">
-          <a href="blue.html" class="btn btn-blue">Blue Pill</a>
+        <a href="blue.html" class="pill-link pill-option" aria-label="Blue Pill — Portfolio, research and repositories">
+          <div class="pill-stage">
+            <canvas class="pill-canvas" width="200" height="96" data-hue="217" data-speed="1" aria-hidden="true"></canvas>
+          </div>
+          <div class="pill-shadow" aria-hidden="true"></div>
+          <span class="pill-name pill-blue-name">Blue Pill</span>
           <span class="pill-caption">Portfolio, research &amp; repositories</span>
-        </div>
-        <div class="pill-option">
-          <a href="red.html" class="btn btn-red">Red Pill</a>
+        </a>
+        <a href="red.html" class="pill-link pill-option" aria-label="Red Pill — Interactive lab and project frontends">
+          <div class="pill-stage">
+            <canvas class="pill-canvas" width="200" height="96" data-hue="0" data-speed="-0.85" aria-hidden="true"></canvas>
+          </div>
+          <div class="pill-shadow" aria-hidden="true"></div>
+          <span class="pill-name pill-red-name">Red Pill</span>
           <span class="pill-caption">Interactive lab &amp; project frontends</span>
-        </div>
+        </a>
       </div>
 
       <p class="mono muted" style="font-size: 0.8rem; margin: 0;">
@@ -106,7 +198,9 @@
 
   <script type="module">
     import { initMatrixRain } from './assets/js/matrix.js';
+    import { initPS1Pills } from './assets/js/ps1-pills.js';
     initMatrixRain('Matrix', { color: '#00ff41', fontSize: 13, intervalMs: 32, opacity: 0.65 });
+    initPS1Pills('.pill-canvas');
   </script>
 </body>
 </html>
