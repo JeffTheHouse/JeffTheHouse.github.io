@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RanQECC — Exact QLDPC Distance Benchmark | JeffTheHouse</title>
+  <meta
+    name="description"
+    content="RanQECC ranks exact QLDPC distance-finding tools and catalogs known and unknown code distances from the benchmark suite."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="../../assets/css/theme.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="Matrix" aria-hidden="true"></canvas>
+
+  <div class="page-shell">
+    <header class="top-nav">
+      <div class="top-nav-inner">
+        <a href="../../index.html" class="brand">JeffTheHouse.github.io</a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../../blue.html" class="nav-link blue-accent">Blue Pill</a>
+          <a href="../../red.html" class="nav-link red-accent">← Lab Hub</a>
+          <a
+            href="https://github.com/guluchen/QDistSAT"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-link"
+          >QDistSAT</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container ran-container">
+      <section class="ran-hero" id="top">
+        <p class="ran-kicker mono">Benchmark · Leaderboard · Open challenges</p>
+        <h1 class="display-title ran-title">RanQECC</h1>
+        <p class="ran-tagline">Exact QLDPC distance benchmark &amp; leaderboard</p>
+        <p class="muted ran-lead">
+          Compare solvers on a shared suite of quantum LDPC codes. See who finds the distance,
+          how fast they do it, and which distances are still open.
+        </p>
+        <div class="chip-row" id="protocolChips" aria-live="polite">
+          <span class="chip">Loading…</span>
+        </div>
+        <nav class="ran-mini-nav" aria-label="On this page">
+          <a href="#leaderboard">Leaderboard</a>
+          <a href="#challenges">Challenges</a>
+          <a href="#explore">Explore</a>
+          <a href="#submit">Submit</a>
+        </nav>
+      </section>
+
+      <section class="ran-section" id="leaderboard">
+        <div class="ran-section-head">
+          <h2 class="section-heading" style="margin: 0;">Tool leaderboard</h2>
+          <p class="muted ran-section-note">
+            Ranked by exact solves, then PAR-2 (timeouts count as 2×7200s). Toggle solver vs config view.
+          </p>
+        </div>
+
+        <div class="control-bar">
+          <div class="seg" role="group" aria-label="Leaderboard grain">
+            <button type="button" class="seg-btn active" data-lb-mode="solver">By solver</button>
+            <button type="button" class="seg-btn" data-lb-mode="config">By config</button>
+          </div>
+          <label class="control-field">
+            <span class="control-label">Paradigm</span>
+            <select id="lbParadigm" class="input-field">
+              <option value="all">All</option>
+            </select>
+          </label>
+          <label class="control-check">
+            <input type="checkbox" id="lbNewOnly" />
+            Newer tools only
+          </label>
+        </div>
+
+        <div class="panel table-panel">
+          <div class="table-scroll">
+            <table class="data-table" id="leaderboardTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Tool</th>
+                  <th>Paradigm</th>
+                  <th class="num">Solved</th>
+                  <th class="num">Median t</th>
+                  <th class="num">PAR-2</th>
+                  <th>Coverage</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="chart-head">
+            <h3 class="mono chart-title">Solved-count cactus (top tools)</h3>
+            <p class="muted chart-note">Cumulative exact solves vs wall-clock time (log scale).</p>
+          </div>
+          <canvas id="cactusChart" width="960" height="320" aria-label="Cactus plot of solved instances"></canvas>
+        </div>
+      </section>
+
+      <section class="ran-section" id="challenges">
+        <div class="ran-section-head">
+          <h2 class="section-heading" style="margin: 0;">Open distance challenges</h2>
+          <p class="muted ran-section-note">
+            Codes with unknown or still-unproven exact distance under this protocol — the places new tools matter most.
+          </p>
+        </div>
+        <div class="challenge-grid" id="challengeGrid"></div>
+      </section>
+
+      <section class="ran-section" id="explore">
+        <div class="ran-section-head">
+          <h2 class="section-heading" style="margin: 0;">Explore results</h2>
+          <p class="muted ran-section-note">
+            Start from a code or a tool. Click a row for the full appendix-style run table.
+          </p>
+        </div>
+
+        <div class="control-bar">
+          <div class="seg" role="group" aria-label="Explore mode">
+            <button type="button" class="seg-btn active" data-explore-mode="codes">Codes</button>
+            <button type="button" class="seg-btn" data-explore-mode="tools">Tools</button>
+          </div>
+          <label class="control-field grow">
+            <span class="control-label">Search</span>
+            <input id="exploreSearch" class="input-field" type="search" placeholder="BB_144, maxcdcl, TN…" />
+          </label>
+          <label class="control-field" id="familyFilterWrap">
+            <span class="control-label">Family</span>
+            <select id="familyFilter" class="input-field">
+              <option value="all">All</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="explore-layout">
+          <div class="panel table-panel">
+            <div class="table-scroll">
+              <table class="data-table" id="exploreTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <aside class="panel detail-panel" id="detailPanel" aria-live="polite">
+            <p class="muted">Select a code or tool to inspect runs.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="ran-section" id="submit">
+        <div class="ran-section-head">
+          <h2 class="section-heading" style="margin: 0;">Submit a code or tool</h2>
+          <p class="muted ran-section-note">
+            We cannot auto-benchmark on GitHub Pages. Send materials and we will run them under the same protocol and update the board.
+          </p>
+        </div>
+
+        <div class="submit-grid">
+          <article class="panel submit-card">
+            <h3 class="card-title">Submit a CSS code</h3>
+            <p class="card-desc">
+              Share parity-check matrices <span class="mono">H<sub>X</sub></span> / <span class="mono">H<sub>Z</sub></span>
+              (plain text / numpy-style), claimed parameters <span class="mono">[[n,k,d]]</span> if known, and a short note.
+            </p>
+            <ul class="submit-list muted">
+              <li>Open a GitHub issue with matrices attached or a repo link</li>
+              <li>Include claimed parameters <span class="mono">[[n,k,d]]</span> when known</li>
+            </ul>
+            <div class="submit-actions">
+              <a
+                class="btn btn-outline"
+                href="https://github.com/JeffTheHouse/JeffTheHouse.github.io/issues/new?title=%5BRanQECC%20code%5D%20&body=Code%20name%2Fstem%3A%0AParameters%20%5B%5Bn%2Ck%2Cd%5D%5D%20(if%20known)%3A%0AHx%2FHz%20link%20or%20attach%3A%0ANotes%3A%0A"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Open GitHub issue</a>
+              <a
+                class="btn btn-outline"
+                href="https://github.com/JeffTheHouse"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Contact @JeffTheHouse</a>
+            </div>
+          </article>
+
+          <article class="panel submit-card">
+            <h3 class="card-title">Submit a distance tool</h3>
+            <p class="card-desc">
+              Point us to a runnable tool (repo + install + CLI). We will score it on the suite and add it to the leaderboard when results are verified.
+            </p>
+            <ul class="submit-list muted">
+              <li>License, OS/deps, and how to read distance / bounds / time</li>
+              <li>Optional: your own timing notes on a few stems</li>
+            </ul>
+            <div class="submit-actions">
+              <a
+                class="btn btn-outline"
+                href="https://github.com/JeffTheHouse/JeffTheHouse.github.io/issues/new?title=%5BRanQECC%20tool%5D%20&body=Tool%20name%3A%0ARepo%20%2F%20paper%3A%0AInstall%20%26%20CLI%3A%0AOutput%20format%20(distance%2C%20bounds%2C%20time)%3A%0ANotes%3A%0A"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Open GitHub issue</a>
+              <a
+                class="btn btn-outline"
+                href="https://github.com/JeffTheHouse"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Contact @JeffTheHouse</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <p class="ran-footnote muted">
+        Data parsed from the paper appendix benchmark tables. Protocol: per-configuration wall-clock timeout 7200s;
+        many SAT/SMT configs scan weights up to 20. Ranking is descriptive of this suite, not a universal solver ranking.
+        Artifact harness:
+        <a href="https://github.com/guluchen/QDistSAT" target="_blank" rel="noopener noreferrer">guluchen/QDistSAT</a>.
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      &copy; JeffTheHouse · RanQECC ·
+      <a href="../../blue.html">Blue Pill</a> ·
+      <a href="../../red.html">Red Pill</a>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { initMatrixRain } from '../../assets/js/matrix.js';
+    initMatrixRain('Matrix', { color: '#22d3ee', fontSize: 13, intervalMs: 42, opacity: 0.18 });
+  </script>
+  <script src="app.js" defer></script>
+</body>
+</html>

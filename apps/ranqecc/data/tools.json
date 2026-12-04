@@ -1,0 +1,145 @@
+{
+  "comment": "Only authentic originating owner repos. If none is publicly available, omit repo entirely (UI shows no link).",
+  "tools": {
+    "distqldpc": {
+      "name": "DistQLDPC",
+      "repo": "https://github.com/guluchen/DistQLDPC"
+    },
+    "distqldpc-cc": {
+      "name": "DistQLDPC (CC)",
+      "repo": "https://github.com/guluchen/DistQLDPC"
+    },
+    "distqldpc-maxsat": {
+      "name": "DistQLDPC (MaxSAT)",
+      "repo": "https://github.com/guluchen/DistQLDPC"
+    },
+    "qubitserf": {
+      "name": "Qubitserf",
+      "repo": "https://github.com/Quantinuum/Qubitserf"
+    },
+    "tropidist": {
+      "name": "tropidist",
+      "repo": "https://github.com/Fanerst/tropidist"
+    },
+    "cd-m4ri-cc": {
+      "name": "dist_m4ri_CC",
+      "repo": "https://github.com/QEC-pages/dist-m4ri"
+    },
+    "cd-gurobi": {
+      "name": "GurobiDist",
+      "repo": "https://github.com/m-webster/codeDistancePYPI"
+    },
+    "cd-mip-scip": {
+      "name": "MIPDist",
+      "repo": "https://github.com/m-webster/codeDistancePYPI"
+    },
+    "cd-magma": {
+      "name": "Magma (Brouwer–Zimmermann)"
+    },
+    "maxcdcl": {
+      "name": "MaxCDCL"
+    },
+    "open-wbo": {
+      "name": "Open-WBO",
+      "repo": "https://github.com/sat-group/open-wbo"
+    },
+    "evalmaxsat": {
+      "name": "EvalMaxSAT",
+      "repo": "https://github.com/FlorentAvellaneda/EvalMaxSAT"
+    },
+    "cashw-coreplus": {
+      "name": "CASHWMaxSAT-CorePlus"
+    },
+    "cashw-coreplus-mse22": {
+      "name": "CASHWMaxSAT-CorePlus (MSE 2022)"
+    },
+    "rc2-g3": {
+      "name": "RC2 + Glucose3",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "rc2-g4": {
+      "name": "RC2 + Glucose4",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "rc2-minisat22": {
+      "name": "RC2 + MiniSat22",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "rc2-cadical195": {
+      "name": "RC2 + CaDiCaL",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "rc2-cryptosat": {
+      "name": "RC2 + CryptoMiniSat",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "rc2-glucose42": {
+      "name": "RC2 + Glucose 4.2",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "z3py": {
+      "name": "Z3",
+      "repo": "https://github.com/Z3Prover/z3"
+    },
+    "cvc5": {
+      "name": "cvc5",
+      "repo": "https://github.com/cvc5/cvc5"
+    },
+    "minisat22": {
+      "name": "MiniSat 2.2",
+      "repo": "https://github.com/niklasso/minisat"
+    },
+    "glucose3": {
+      "name": "Glucose 3",
+      "repo": "https://github.com/audemard/glucose"
+    },
+    "glucose4": {
+      "name": "Glucose 4",
+      "repo": "https://github.com/audemard/glucose"
+    },
+    "glucose42": {
+      "name": "Glucose 4.2",
+      "repo": "https://github.com/audemard/glucose"
+    },
+    "cadical103": {
+      "name": "CaDiCaL",
+      "repo": "https://github.com/arminbiere/cadical"
+    },
+    "cadical153": {
+      "name": "CaDiCaL",
+      "repo": "https://github.com/arminbiere/cadical"
+    },
+    "cadical195": {
+      "name": "CaDiCaL",
+      "repo": "https://github.com/arminbiere/cadical"
+    },
+    "lingeling": {
+      "name": "Lingeling",
+      "repo": "https://github.com/arminbiere/lingeling"
+    },
+    "maplesat": {
+      "name": "MapleSAT",
+      "repo": "https://github.com/curtisbright/maplesat"
+    },
+    "mergesat3": {
+      "name": "MergeSat",
+      "repo": "https://github.com/conp-solutions/mergesat"
+    },
+    "minicard": {
+      "name": "MiniCard",
+      "repo": "https://github.com/liffiton/minicard"
+    },
+    "gluecard3": {
+      "name": "Gluecard 3",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "gluecard4": {
+      "name": "Gluecard 4",
+      "repo": "https://github.com/pysathq/pysat"
+    },
+    "cryptosat": {
+      "name": "CryptoMiniSat",
+      "repo": "https://github.com/msoos/cryptominisat"
+    }
+  }
+}
