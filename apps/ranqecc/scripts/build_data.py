@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse appendix longtables into RanQECC JSON payloads."""
+"""Parse appendix longtables into scientifically labeled RanQECC JSON."""
 
 from __future__ import annotations
 
@@ -9,16 +9,25 @@ import math
 import re
 import statistics
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
-TIMEOUT_S = 7200.0
-PAR2_PENALTY = 2.0 * TIMEOUT_S
+TIMEOUT_DEFAULT = 7200.0
+BUDGETS = [7200.0, 21600.0]  # 2h primary paper protocol; 6h extended
 
 NEW_TOOLS = {
     "distqldpc-cc",
     "distqldpc-maxsat",
     "qubitserf",
     "tropidist",
+}
+
+# Sector-only distance tools / strategies (compute d_Z or d_X, not full d)
+SECTOR_SOLVERS = {
+    "cd-gurobi": "dZ",
+    "cd-mip-scip": "dZ",
+    "cd-m4ri-cc": "dZ",
+    "cd-magma": "dZ",
 }
 
 PARADIGM_BY_SOLVER = {
@@ -77,6 +86,7 @@ STEM_IN_CAPTION_RE = re.compile(r"\\texttt\{([^}]+)\}")
 MULTICOL_RE = re.compile(r"\\multicolumn")
 FASTEST_RE = re.compile(r"Fastest:\s*(.+?)\s+in\s+([0-9.]+)s", re.I)
 COMPLETED_RE = re.compile(r"Completed:\s*(\d+)/(\d+)", re.I)
+TIMEOUT_MSG_RE = re.compile(r"timed out after\s+([0-9.]+)\s*s", re.I)
 
 
 def strip_tex(s: str) -> str:
@@ -114,17 +124,78 @@ def parse_optional_number(raw: str):
 def parse_result(raw: str):
     text = strip_tex(raw).strip()
     if text in {"", "-", "—", "–"}:
-        return {"raw": None, "kind": "none", "value": None}
+        return {
+            "raw": None,
+            "kind": "none",
+            "value": None,
+            "lower": None,
+            "upper": None,
+        }
+    m = re.fullmatch(r"\[\s*(\d+)\s*,\s*(\d+)\s*\]", text)
+    if m:
+        lo, hi = int(m.group(1)), int(m.group(2))
+        return {
+            "raw": text,
+            "kind": "interval",
+            "value": None,
+            "lower": lo,
+            "upper": hi,
+        }
     m = re.fullmatch(r">=\s*(\d+)", text)
     if m:
-        return {"raw": text, "kind": "lower", "value": int(m.group(1))}
+        v = int(m.group(1))
+        return {"raw": text, "kind": "lower", "value": v, "lower": v, "upper": None}
     m = re.fullmatch(r"<=\s*(\d+)", text)
     if m:
-        return {"raw": text, "kind": "upper", "value": int(m.group(1))}
+        v = int(m.group(1))
+        return {"raw": text, "kind": "upper", "value": v, "lower": None, "upper": v}
     m = re.fullmatch(r"(\d+)", text)
     if m:
-        return {"raw": text, "kind": "exact", "value": int(m.group(1))}
-    return {"raw": text, "kind": "other", "value": None}
+        v = int(m.group(1))
+        return {"raw": text, "kind": "exact", "value": v, "lower": v, "upper": v}
+    return {
+        "raw": text,
+        "kind": "other",
+        "value": None,
+        "lower": None,
+        "upper": None,
+    }
+
+
+def infer_target(solver: str, strategy: str) -> str:
+    s = (strategy or "").strip()
+    sl = s.lower()
+    if sl in {"dx", "d_x", "x"}:
+        return "dX"
+    if sl in {"dz", "d_z", "z"}:
+        return "dZ"
+    if solver in SECTOR_SOLVERS:
+        return SECTOR_SOLVERS[solver]
+    return "d"
+
+
+def normalize_status(raw_status: str, time_s, caption_timeout: float):
+    text = strip_tex(raw_status or "").strip().lower()
+    detail = None
+    budget = caption_timeout
+
+    m = TIMEOUT_MSG_RE.search(text)
+    if m:
+        budget = float(m.group(1))
+        detail = text
+        return "timeout", detail, budget
+
+    if text in {"ok", "timeout", "error", "fail", "unknown", "skipped"}:
+        status = "fail" if text == "fail" else text
+        return status, detail, budget
+
+    if "timeout" in text or "timed out" in text:
+        return "timeout", text or None, budget
+    if "error" in text or "fail" in text:
+        return "error", text or None, budget
+    if not text:
+        return "unknown", None, budget
+    return "unknown", text, budget
 
 
 def stem_meta(stem: str, caption_body: str):
@@ -144,19 +215,9 @@ def stem_meta(stem: str, caption_body: str):
         if dpart.isdigit():
             reported_d = int(dpart)
         elif "to" in dpart:
-            # e.g. 34to48 — keep as range string
             reported_d = dpart
 
     k = None
-    if len(parts) >= 3 and parts[2].isdigit() and parts[2] != str(reported_d):
-        # stems like BB_144_12_12 => n,k,d
-        if len(parts) >= 4:
-            k = int(parts[2]) if parts[2].isdigit() else None
-        elif family in {"COLOR", "HGP"} and parts[1].isdigit() and parts[2].isdigit():
-            # COLOR_7_1_3 => n,k,d
-            k = int(parts[2]) if len(parts) > 3 else int(parts[2]) if False else None
-
-    # Robust k parse for FAMILY_n_k_d
     if len(parts) >= 4 and parts[1].isdigit() and parts[2].isdigit():
         k = int(parts[2])
 
@@ -164,7 +225,7 @@ def stem_meta(stem: str, caption_body: str):
     m = SCAN_RE.search(caption_body)
     if m:
         scan_max = int(m.group(1))
-    timeout = TIMEOUT_S
+    timeout = TIMEOUT_DEFAULT
     m = TIMEOUT_RE.search(caption_body)
     if m:
         timeout = float(m.group(1))
@@ -185,21 +246,13 @@ def parse_table(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     m = CAPTION_RE.search(text) or CAPTION_ALT_RE.search(text)
     if not m:
-        # fallback: filename stem
-        stem = path.stem
         caption_body = ""
-        label = stem
+        label = path.stem
     else:
         caption_body = m.group("body")
         label = m.group("label")
-        stem_m = STEM_IN_CAPTION_RE.search(caption_body)
-        stem = strip_tex(stem_m.group(1)).replace("?", "unknown") if stem_m else path.stem
-        stem = stem.replace("\\_", "_")
-        if stem.endswith("_?"):
-            stem = stem[:-2] + "_unknown"
-        # Prefer file stem for consistency with appendix filenames
-        stem = path.stem
 
+    stem = path.stem
     meta = stem_meta(stem, caption_body)
     meta["label"] = label
 
@@ -220,10 +273,8 @@ def parse_table(path: Path) -> dict:
             if fm:
                 fastest = {"label": fm.group(1).strip(), "time_s": float(fm.group(2))}
             continue
-        if "&" not in line or line.startswith("\\"):
-            # still allow data rows that start without backslash
-            if "&" not in line:
-                continue
+        if "&" not in line:
+            continue
         if line.startswith("\\toprule") or line.startswith("\\midrule") or line.startswith("\\bottomrule"):
             continue
         if "Solver & Strategy" in line:
@@ -231,11 +282,9 @@ def parse_table(path: Path) -> dict:
         if line.startswith("\\end") or line.startswith("\\begin") or line.startswith("\\caption"):
             continue
 
-        # Data row: cells separated by &
         raw_cells = line.split("&")
         if len(raw_cells) < 7:
             continue
-        # drop trailing \\
         raw_cells[-1] = re.sub(r"\\\\\s*$", "", raw_cells[-1]).strip()
         cells = [c.strip() for c in raw_cells[:7]]
         solver = strip_tex(cells[0])
@@ -243,85 +292,209 @@ def parse_table(path: Path) -> dict:
         if not solver or solver.lower() == "solver":
             continue
 
-        # Detect color wrapper for new-tool highlighting
         is_new = "purple" in cells[0] or solver in NEW_TOOLS
-
         time_s = parse_optional_number(cells[2])
         vars_n = parse_optional_number(cells[3])
         clauses = parse_optional_number(cells[4])
         result = parse_result(cells[5])
-        status = strip_tex(cells[6]).lower()
-        status = status.replace("`", "")
-        if status not in {"ok", "timeout", "error", "fail"}:
-            # sometimes wrapped leftovers
-            if "ok" in status:
-                status = "ok"
-            elif "timeout" in status:
-                status = "timeout"
-            else:
-                status = status or "unknown"
+        status, status_detail, run_budget = normalize_status(cells[6], time_s, meta["timeout_s"])
+        target = infer_target(solver, strategy)
 
+        # If wall time exceeds the stated run budget but marked OK, keep OK but
+        # record eligibility separately via budgets in leaderboard.
         runs.append(
             {
                 "solver": solver,
                 "strategy": strategy,
                 "config": f"{solver}::{strategy}",
+                "target": target,
                 "time_s": time_s,
                 "vars": vars_n,
                 "clauses": clauses,
                 "result": result["raw"],
                 "result_kind": result["kind"],
                 "result_value": result["value"],
+                "bound_lower": result["lower"],
+                "bound_upper": result["upper"],
                 "status": status,
+                "status_detail": status_detail,
+                "timeout_budget_s": run_budget,
                 "is_new_tool": is_new or solver in NEW_TOOLS,
                 "paradigm": PARADIGM_BY_SOLVER.get(solver, "Other"),
             }
         )
 
-    # Infer distance from exact OK runs
-    exact_vals = sorted(
+    return finalize_code(meta, runs, completed, fastest)
+
+
+def finalize_code(meta, runs, completed, fastest):
+    # Exact full-distance claims: target==d, exact OK
+    exact_d = sorted(
         {
             r["result_value"]
             for r in runs
-            if r["status"] == "ok" and r["result_kind"] == "exact" and r["result_value"] is not None
+            if r["target"] == "d"
+            and r["status"] == "ok"
+            and r["result_kind"] == "exact"
+            and r["result_value"] is not None
         }
     )
+    # Sector exacts
+    exact_dx = sorted(
+        {
+            r["result_value"]
+            for r in runs
+            if r["target"] == "dX"
+            and r["status"] == "ok"
+            and r["result_kind"] == "exact"
+            and r["result_value"] is not None
+        }
+    )
+    exact_dz = sorted(
+        {
+            r["result_value"]
+            for r in runs
+            if r["target"] == "dZ"
+            and r["status"] == "ok"
+            and r["result_kind"] == "exact"
+            and r["result_value"] is not None
+        }
+    )
+
+    # Consensus full d from joint formulations
     distance = None
-    if exact_vals:
-        distance = exact_vals[0]
-        if not isinstance(meta["reported_d"], int):
-            meta["reported_d"] = distance
-        meta["unknown"] = False
-    elif meta["unknown"]:
-        distance = None
-    elif isinstance(meta["reported_d"], int):
-        distance = meta["reported_d"]
+    distance_source = None
+    if exact_d:
+        # majority / min unique set — if conflict, mark disputed
+        if len(exact_d) == 1:
+            distance = exact_d[0]
+            distance_source = "joint"
+        else:
+            distance = None
+            distance_source = "disputed_joint"
 
-    # Best bounds on timeout
-    best_lower = None
-    best_upper = None
+    # Bounds for full d from joint target only
+    best_lower_d = None
+    best_upper_d = None
     for r in runs:
-        if r["result_kind"] == "lower" and r["result_value"] is not None:
-            best_lower = r["result_value"] if best_lower is None else max(best_lower, r["result_value"])
-        if r["result_kind"] == "upper" and r["result_value"] is not None:
-            best_upper = r["result_value"] if best_upper is None else min(best_upper, r["result_value"])
+        if r["target"] != "d":
+            continue
+        if r["bound_lower"] is not None:
+            best_lower_d = r["bound_lower"] if best_lower_d is None else max(best_lower_d, r["bound_lower"])
+        if r["bound_upper"] is not None:
+            best_upper_d = r["bound_upper"] if best_upper_d is None else min(best_upper_d, r["bound_upper"])
 
-    ok_runs = [r for r in runs if r["status"] == "ok" and r["time_s"] is not None]
-    best_run = min(ok_runs, key=lambda r: r["time_s"]) if ok_runs else None
+    # Sector bound aggregation for implied full-d bounds:
+    # d >= min(L_X, L_Z) only when both sides have lowers; d <= min(U_X, U_Z) when both have uppers
+    lowers_x = [r["bound_lower"] for r in runs if r["target"] == "dX" and r["bound_lower"] is not None]
+    lowers_z = [r["bound_lower"] for r in runs if r["target"] == "dZ" and r["bound_lower"] is not None]
+    uppers_x = [r["bound_upper"] for r in runs if r["target"] == "dX" and r["bound_upper"] is not None]
+    uppers_z = [r["bound_upper"] for r in runs if r["target"] == "dZ" and r["bound_upper"] is not None]
+    sector_lower = None
+    sector_upper = None
+    if lowers_x and lowers_z:
+        sector_lower = min(max(lowers_x), max(lowers_z))
+    if uppers_x and uppers_z:
+        sector_upper = min(min(uppers_x), min(uppers_z))
+    # Also: if both sectors have exact values, d = min(dX,dZ)
+    if exact_dx and exact_dz and distance is None:
+        # use unique mins per side if no conflict within side
+        if len(exact_dx) == 1 and len(exact_dz) == 1:
+            distance = min(exact_dx[0], exact_dz[0])
+            distance_source = "min_sectors"
+        elif len(set(exact_dx)) == 1 and len(set(exact_dz)) == 1:
+            distance = min(exact_dx[0], exact_dz[0])
+            distance_source = "min_sectors"
+
+    if distance is None and isinstance(meta["reported_d"], int) and not meta["unknown"]:
+        # published stem parameter only — not established by these runs
+        pass
+
+    # Combine bound display for full d
+    best_lower = best_lower_d
+    best_upper = best_upper_d
+    if sector_lower is not None:
+        best_lower = sector_lower if best_lower is None else max(best_lower, sector_lower)
+    if sector_upper is not None:
+        best_upper = sector_upper if best_upper is None else min(best_upper, sector_upper)
+
+    # Disagreements within the same target
+    disagreements = []
+    by_target_vals = defaultdict(lambda: defaultdict(set))
+    for r in runs:
+        if r["status"] == "ok" and r["result_kind"] == "exact" and r["result_value"] is not None:
+            by_target_vals[r["target"]][r["result_value"]].add(r["config"])
+    for target, valmap in by_target_vals.items():
+        if len(valmap) > 1:
+            disagreements.append(
+                {
+                    "target": target,
+                    "values": {str(k): sorted(v) for k, v in sorted(valmap.items())},
+                }
+            )
+
+    # Also flag sector exact vs joint exact mismatch for same code
+    if distance is not None and exact_dz:
+        for v in exact_dz:
+            if v != distance:
+                disagreements.append(
+                    {
+                        "target": "d_vs_dZ",
+                        "values": {"d": [str(distance)], "dZ": [str(v)]},
+                    }
+                )
+                break
+    if distance is not None and exact_dx:
+        for v in exact_dx:
+            if v != distance:
+                # dX >= d always expected; only flag if dX < d (impossible) or informational
+                if v < distance:
+                    disagreements.append(
+                        {
+                            "target": "d_vs_dX",
+                            "values": {"d": [str(distance)], "dX": [str(v)]},
+                        }
+                    )
+                break
+
+    ok_joint = [
+        r
+        for r in runs
+        if r["target"] == "d" and r["status"] == "ok" and r["result_kind"] == "exact" and r["time_s"] is not None
+    ]
+    best_run = min(ok_joint, key=lambda r: r["time_s"]) if ok_joint else None
+
+    # n_solved_configs: exact joint d only (scientific default)
+    n_solved_joint = len(ok_joint)
+
+    unknown = meta["unknown"] or distance is None
 
     return {
         **meta,
+        "unknown": unknown,
         "distance": distance,
+        "distance_source": distance_source,
+        "published_d": meta["reported_d"],
         "best_lower": best_lower,
         "best_upper": best_upper,
+        "best_lower_joint": best_lower_d,
+        "best_upper_joint": best_upper_d,
+        "sector_lower": sector_lower,
+        "sector_upper": sector_upper,
+        "exact_d_values": exact_d,
+        "exact_dX_values": exact_dx,
+        "exact_dZ_values": exact_dz,
+        "disagreements": disagreements,
         "n_runs": len(runs),
-        "n_solved_configs": len(ok_runs),
+        "n_solved_configs": n_solved_joint,
         "completed_note": completed,
         "fastest_note": fastest,
         "best_config": (
             {
                 "solver": best_run["solver"],
                 "strategy": best_run["strategy"],
+                "config": best_run["config"],
+                "target": best_run["target"],
                 "time_s": best_run["time_s"],
                 "result": best_run["result"],
             }
@@ -343,109 +516,252 @@ def geomean_or_none(vals):
     return float(math.exp(sum(math.log(v) for v in vals) / len(vals)))
 
 
-def build_leaderboard(codes: list[dict], timeout_s: float = TIMEOUT_S) -> list[dict]:
-    # Aggregate by config (solver+strategy)
-    by_config = defaultdict(lambda: {"solved": 0, "attempts": 0, "times": [], "par2": 0.0, "stems_ok": []})
-    by_solver = defaultdict(lambda: {"solved": 0, "attempts": 0, "times": [], "par2": 0.0, "stems_ok": set(), "strategies": set()})
+def run_eligible(r, budget: float, target: str = "d") -> bool:
+    if r["target"] != target:
+        return False
+    if r["status"] != "ok" or r["result_kind"] != "exact":
+        return False
+    if r["time_s"] is None:
+        return False
+    return r["time_s"] <= budget + 1e-9
 
+
+def tropidist_pair_time(code, budget: float):
+    """Require both dX and dZ exact within budget; combined time = sum (sequential)."""
+    dx = [
+        r
+        for r in code["runs"]
+        if r["solver"] == "tropidist"
+        and r["target"] == "dX"
+        and r["status"] == "ok"
+        and r["result_kind"] == "exact"
+        and r["time_s"] is not None
+        and r["time_s"] <= budget + 1e-9
+    ]
+    dz = [
+        r
+        for r in code["runs"]
+        if r["solver"] == "tropidist"
+        and r["target"] == "dZ"
+        and r["status"] == "ok"
+        and r["result_kind"] == "exact"
+        and r["time_s"] is not None
+        and r["time_s"] <= budget + 1e-9
+    ]
+    if not dx or not dz:
+        return None
+    best_x = min(dx, key=lambda r: r["time_s"])
+    best_z = min(dz, key=lambda r: r["time_s"])
+    d_full = min(best_x["result_value"], best_z["result_value"])
+    return {
+        "time_s": best_x["time_s"] + best_z["time_s"],
+        "d": d_full,
+        "dX": best_x["result_value"],
+        "dZ": best_z["result_value"],
+    }
+
+
+def build_leaderboard(codes: list[dict], budget: float) -> dict:
     n_codes = len(codes)
+    penalty = 2.0 * budget
+
+    # Config rows: only full-d target configs
+    by_config = defaultdict(
+        lambda: {
+            "solved": 0,
+            "attempts": 0,
+            "times": [],
+            "par2": 0.0,
+            "stems_ok": [],
+        }
+    )
+    # Solver rows: best eligible full-d config per instance (oracle across strategies)
+    # Plus synthetic tropidist_full portfolio
+    solver_times = defaultdict(list)
+    solver_stems = defaultdict(set)
+    solver_meta = {}
+
     for code in codes:
-        seen_config = set()
-        seen_solver = set()
+        # Track which configs attempted this code
+        configs_seen = set()
         for r in code["runs"]:
+            if r["target"] != "d":
+                continue
             cfg = r["config"]
-            solver = r["solver"]
-            by_config[cfg]["attempts"] += 1
-            by_config[cfg]["solver"] = solver
+            configs_seen.add(cfg)
+            by_config[cfg]["solver"] = r["solver"]
             by_config[cfg]["strategy"] = r["strategy"]
             by_config[cfg]["paradigm"] = r["paradigm"]
             by_config[cfg]["is_new_tool"] = r["is_new_tool"]
+            by_config[cfg]["target"] = "d"
+            by_config[cfg]["attempts"] += 1
 
-            by_solver[solver]["attempts"] += 1
-            by_solver[solver]["paradigm"] = r["paradigm"]
-            by_solver[solver]["is_new_tool"] = r["is_new_tool"]
-            by_solver[solver]["strategies"].add(r["strategy"])
-
-            t = r["time_s"]
-            ok = r["status"] == "ok" and r["result_kind"] == "exact"
-            if ok:
+            if run_eligible(r, budget, "d"):
                 by_config[cfg]["solved"] += 1
-                by_config[cfg]["times"].append(t if t is not None else timeout_s)
+                by_config[cfg]["times"].append(r["time_s"])
                 by_config[cfg]["stems_ok"].append(code["stem"])
-                by_config[cfg]["par2"] += t if t is not None else PAR2_PENALTY
-                if solver not in seen_solver:
-                    by_solver[solver]["solved"] += 1  # will fix: count unique stems below
-                # unique stem tracking
-                by_solver[solver]["stems_ok"].add(code["stem"])
-                if t is not None:
-                    by_solver[solver]["times"].append(t)
+                by_config[cfg]["par2"] += r["time_s"]
             else:
-                by_config[cfg]["par2"] += PAR2_PENALTY
+                by_config[cfg]["par2"] += penalty
 
-            seen_config.add(cfg)
-            seen_solver.add(solver)
+        # Oracle best-per-instance among joint-d configs of each solver
+        per_solver_best = {}
+        for r in code["runs"]:
+            if not run_eligible(r, budget, "d"):
+                continue
+            sol = r["solver"]
+            cur = per_solver_best.get(sol)
+            if cur is None or r["time_s"] < cur:
+                per_solver_best[sol] = r["time_s"]
+            solver_meta[sol] = {
+                "paradigm": r["paradigm"],
+                "is_new_tool": r["is_new_tool"],
+            }
 
-        # For solvers that didn't appear? tables are complete so ignore.
+        for sol, t in per_solver_best.items():
+            solver_stems[sol].add(code["stem"])
+            solver_times[sol].append(t)
 
-    # Recompute solver PAR-2 over codes: for each code take best strategy time if any OK else penalty
+        # tropidist combined full-d
+        pair = tropidist_pair_time(code, budget)
+        if pair:
+            solver_stems["tropidist"].add(code["stem"])
+            solver_times["tropidist"].append(pair["time_s"])
+            solver_meta["tropidist"] = {
+                "paradigm": "Tropical / DP",
+                "is_new_tool": True,
+            }
+
+        # Sector-only leaderboards built separately below
+
+    # Fill PAR-2 for solvers (oracle)
     solver_rows = []
-    for solver, agg in by_solver.items():
-        solved_stems = set(agg["stems_ok"])
-        solved = len(solved_stems)
-        # per-code best time among strategies
-        times = []
+    all_solvers = set(solver_meta) | {r["solver"] for c in codes for r in c["runs"] if r["target"] == "d"}
+    # Also include tropidist even if only via pairs
+    all_solvers |= {"tropidist"}
+    for sol in sorted(all_solvers):
+        times = solver_times.get(sol, [])
+        stems = solver_stems.get(sol, set())
+        # attempts: codes where solver has a joint-d run OR tropidist sectors
+        attempted = 0
         par2 = 0.0
         for code in codes:
-            ok_times = [
-                r["time_s"]
-                for r in code["runs"]
-                if r["solver"] == solver and r["status"] == "ok" and r["result_kind"] == "exact" and r["time_s"] is not None
-            ]
-            if ok_times:
-                best = min(ok_times)
-                times.append(best)
-                par2 += best
-            else:
-                # did this solver attempt this code?
-                attempted = any(r["solver"] == solver for r in code["runs"])
-                if attempted:
-                    par2 += PAR2_PENALTY
+            if sol == "tropidist":
+                pair = tropidist_pair_time(code, budget)
+                attempted += 1
+                if pair and code["stem"] in stems:
+                    par2 += pair["time_s"]
                 else:
-                    par2 += PAR2_PENALTY
+                    par2 += penalty
+            else:
+                has = any(r["solver"] == sol and r["target"] == "d" for r in code["runs"])
+                if not has:
+                    # still penalize if solver appears at all on this code? only joint configs
+                    continue
+                attempted += 1
+                if code["stem"] in stems:
+                    # use recorded best time
+                    best = min(
+                        r["time_s"]
+                        for r in code["runs"]
+                        if r["solver"] == sol and run_eligible(r, budget, "d")
+                    )
+                    par2 += best
+                else:
+                    par2 += penalty
+
+        meta = solver_meta.get(sol, {"paradigm": PARADIGM_BY_SOLVER.get(sol, "Other"), "is_new_tool": sol in NEW_TOOLS})
+        strategies = sorted(
+            {
+                r["strategy"]
+                for c in codes
+                for r in c["runs"]
+                if r["solver"] == sol and r["target"] == "d"
+            }
+        )
+        if sol == "tropidist":
+            strategies = ["dX+dZ (sum time)"]
         solver_rows.append(
             {
-                "id": solver,
-                "kind": "solver",
-                "solver": solver,
+                "id": sol,
+                "kind": "best_config_per_instance",
+                "solver": sol,
                 "strategy": None,
-                "paradigm": agg["paradigm"],
-                "is_new_tool": agg["is_new_tool"],
-                "solved": solved,
-                "n_codes": n_codes,
-                "solved_frac": solved / n_codes if n_codes else 0,
+                "target": "d",
+                "paradigm": meta["paradigm"],
+                "is_new_tool": meta["is_new_tool"],
+                "solved": len(stems),
+                "n_codes": n_codes if sol == "tropidist" else (attempted or n_codes),
+                "solved_frac": len(stems) / n_codes if n_codes else 0,
                 "median_time_s": median_or_none(times),
                 "geomean_time_s": geomean_or_none(times),
-                "par2": par2,
-                "strategies": sorted(agg["strategies"]),
+                "par2": par2 if attempted or sol == "tropidist" else penalty * n_codes,
+                "strategies": strategies,
+                "note": "Oracle: fastest eligible joint-d configuration per instance"
+                if sol != "tropidist"
+                else "Full d via min(dX,dZ); runtime = t(dX)+t(dZ); both must finish within budget",
             }
         )
 
+    # Fix n_codes for solvers that only attempt subset — use n_codes suite size for fair compare
+    for row in solver_rows:
+        row["n_codes"] = n_codes
+        row["solved_frac"] = row["solved"] / n_codes if n_codes else 0
+
     config_rows = []
     for cfg, agg in by_config.items():
-        times = agg["times"]
         config_rows.append(
             {
                 "id": cfg,
                 "kind": "config",
                 "solver": agg["solver"],
                 "strategy": agg["strategy"],
+                "target": "d",
                 "paradigm": agg["paradigm"],
                 "is_new_tool": agg["is_new_tool"],
                 "solved": agg["solved"],
                 "n_codes": n_codes,
                 "solved_frac": agg["solved"] / n_codes if n_codes else 0,
-                "median_time_s": median_or_none(times),
-                "geomean_time_s": geomean_or_none(times),
+                "median_time_s": median_or_none(agg["times"]),
+                "geomean_time_s": geomean_or_none(agg["times"]),
+                "par2": agg["par2"],
+            }
+        )
+
+    # Sector leaderboard (dZ): for codeDistance baselines etc.
+    sector_rows = []
+    sector_cfg = defaultdict(lambda: {"solved": 0, "times": [], "par2": 0.0, "attempts": 0})
+    for code in codes:
+        for r in code["runs"]:
+            if r["target"] != "dZ":
+                continue
+            cfg = r["config"]
+            sector_cfg[cfg]["solver"] = r["solver"]
+            sector_cfg[cfg]["strategy"] = r["strategy"]
+            sector_cfg[cfg]["paradigm"] = r["paradigm"]
+            sector_cfg[cfg]["is_new_tool"] = r["is_new_tool"]
+            sector_cfg[cfg]["attempts"] += 1
+            if run_eligible(r, budget, "dZ"):
+                sector_cfg[cfg]["solved"] += 1
+                sector_cfg[cfg]["times"].append(r["time_s"])
+                sector_cfg[cfg]["par2"] += r["time_s"]
+            else:
+                sector_cfg[cfg]["par2"] += penalty
+    for cfg, agg in sector_cfg.items():
+        sector_rows.append(
+            {
+                "id": cfg,
+                "kind": "config",
+                "solver": agg["solver"],
+                "strategy": agg["strategy"],
+                "target": "dZ",
+                "paradigm": agg["paradigm"],
+                "is_new_tool": agg["is_new_tool"],
+                "solved": agg["solved"],
+                "n_codes": n_codes,
+                "solved_frac": agg["solved"] / n_codes if n_codes else 0,
+                "median_time_s": median_or_none(agg["times"]),
+                "geomean_time_s": geomean_or_none(agg["times"]),
                 "par2": agg["par2"],
             }
         )
@@ -457,47 +773,63 @@ def build_leaderboard(codes: list[dict], timeout_s: float = TIMEOUT_S) -> list[d
         return rows
 
     return {
-        "by_solver": rank_rows(solver_rows),
-        "by_config": rank_rows(config_rows),
-        "timeout_s": timeout_s,
-        "par2_penalty": PAR2_PENALTY,
+        "budget_s": budget,
+        "par2_penalty": penalty,
         "n_codes": n_codes,
+        "by_config": rank_rows(config_rows),
+        "by_best_config_per_instance": rank_rows(solver_rows),
+        "by_sector_dZ_config": rank_rows(sector_rows),
+        "ranking_notes": {
+            "by_config": "Single executable configuration; target=d only; time <= budget.",
+            "by_best_config_per_instance": "Oracle over a solver's joint-d strategies per instance; not one measured portfolio.",
+            "by_sector_dZ_config": "Sector distance d_Z only; not full d.",
+            "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum.",
+        },
     }
 
 
-def open_challenges(codes: list[dict]) -> list[dict]:
-    challenges = []
+def unresolved_instances(codes: list[dict]) -> list[dict]:
+    out = []
     for c in codes:
-        if c["unknown"] or c["distance"] is None:
-            challenges.append(
+        if c["distance"] is None or c["disagreements"]:
+            reason = "disputed" if c["disagreements"] else "unresolved_in_suite"
+            if c.get("published_d") is not None and c["distance"] is None and not c["disagreements"]:
+                reason = "unsolved_by_included_tools"
+            out.append(
                 {
                     "stem": c["stem"],
                     "family": c["family"],
                     "n": c["n"],
                     "k": c["k"],
+                    "published_d": c.get("published_d"),
+                    "distance": c["distance"],
                     "best_lower": c["best_lower"],
                     "best_upper": c["best_upper"],
                     "n_solved_configs": c["n_solved_configs"],
                     "best_config": c["best_config"],
-                    "reason": "unknown_distance" if c["unknown"] or c["distance"] is None else "hard",
+                    "disagreements": c["disagreements"],
+                    "reason": reason,
                 }
             )
         elif c["n_solved_configs"] == 0:
-            challenges.append(
+            out.append(
                 {
                     "stem": c["stem"],
                     "family": c["family"],
                     "n": c["n"],
                     "k": c["k"],
+                    "published_d": c.get("published_d"),
+                    "distance": c["distance"],
                     "best_lower": c["best_lower"],
                     "best_upper": c["best_upper"],
                     "n_solved_configs": 0,
                     "best_config": None,
-                    "reason": "unsolved",
+                    "disagreements": [],
+                    "reason": "unsolved_by_included_tools",
                 }
             )
-    challenges.sort(key=lambda x: (x["n"] or 0, x["stem"]))
-    return challenges
+    out.sort(key=lambda x: (x["n"] or 0, x["stem"]))
+    return out
 
 
 def main():
@@ -519,43 +851,76 @@ def main():
         raise SystemExit(f"No .tex tables in {args.tables}")
 
     codes = [parse_table(p) for p in files]
-    leaderboard = build_leaderboard(codes)
-    challenges = open_challenges(codes)
+    boards = {str(int(b)): build_leaderboard(codes, b) for b in BUDGETS}
+    primary = boards[str(int(TIMEOUT_DEFAULT))]
+    unresolved = unresolved_instances(codes)
 
     families = sorted({c["family"] for c in codes})
     paradigms = sorted({r["paradigm"] for c in codes for r in c["runs"]})
+    n_disagree = sum(1 for c in codes if c["disagreements"])
 
     benchmark = {
         "meta": {
             "name": "RanQECC",
             "title": "Exact QLDPC Distance Benchmark",
-            "source": "paper appendix tables (arXiv-style 2606.12445)",
+            "source": "Paper appendix longtables (arXiv-style 2606.12445 / May 2026 snapshot + purple new-tool rows)",
+            "extracted_on": date.today().isoformat(),
+            "harness": "https://github.com/guluchen/QDistSAT",
+            "artifact_tag": "paper-arxiv-2606.12445-may2026",
             "n_codes": len(codes),
-            "n_configs": len(leaderboard["by_config"]),
-            "n_solvers": len(leaderboard["by_solver"]),
-            "timeout_s": TIMEOUT_S,
-            "scan_note": "SAT/SMT weight scan typically d <= 20 in appendix captions",
+            "n_configs_joint": len(primary["by_config"]),
+            "n_solvers": len(primary["by_best_config_per_instance"]),
+            "primary_budget_s": TIMEOUT_DEFAULT,
+            "budgets_s": BUDGETS,
+            "scan_note": "Many SAT/SMT configs scan weights up to 20 in captions",
             "families": families,
             "paradigms": paradigms,
+            "n_codes_with_disagreements": n_disagree,
             "ranking": {
-                "primary": "exact solved count",
-                "tie_break": "PAR-2 (timeout counts as 2x timeout)",
+                "primary_view": "by_config",
+                "primary_target": "d",
+                "eligibility": "status=ok, result_kind=exact, target=d, time_s <= budget",
+                "par2": "unsolved / overtime count as 2×budget",
+                "tropidist_full_d": "min(dX,dZ) with t=tX+tZ; both within budget",
             },
+            "limitations": [
+                "Appendix tables are the data source; not a fresh re-run dump with full command logs.",
+                "Hardware / thread counts are not recorded in the appendix cells.",
+                "Matrix files and witness certificates are not bundled in this static site yet.",
+            ],
         },
         "codes": codes,
-        "challenges": challenges,
+        "unresolved": unresolved,
     }
+
+    # Keep legacy key for older UI bits during transition
+    benchmark["challenges"] = unresolved
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "benchmark.json").write_text(json.dumps(benchmark, indent=2), encoding="utf-8")
-    (args.out / "leaderboard.json").write_text(json.dumps(leaderboard, indent=2), encoding="utf-8")
+    (args.out / "leaderboard.json").write_text(
+        json.dumps(
+            {
+                "primary_budget_s": TIMEOUT_DEFAULT,
+                "budgets": boards,
+                # convenience aliases for primary budget
+                **{k: primary[k] for k in primary},
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
 
     print(f"Wrote {args.out / 'benchmark.json'} ({len(codes)} codes)")
-    print(f"Wrote {args.out / 'leaderboard.json'} ({len(leaderboard['by_solver'])} solvers, {len(leaderboard['by_config'])} configs)")
-    print(f"Open challenges: {len(challenges)}")
-    top = leaderboard["by_solver"][:5]
+    print(f"Wrote {args.out / 'leaderboard.json'}")
+    print(f"Unresolved: {len(unresolved)}; disagreements: {n_disagree}")
+    top = primary["by_config"][:5]
     for row in top:
-        print(f"  #{row['rank']} {row['solver']}: {row['solved']}/{row['n_codes']}  PAR2={row['par2']:.1f}")
+        print(f"  config #{row['rank']} {row['id']}: {row['solved']}/{row['n_codes']}")
+    topb = primary["by_best_config_per_instance"][:5]
+    print("best-per-instance:")
+    for row in topb:
+        print(f"  #{row['rank']} {row['solver']}: {row['solved']}/{row['n_codes']}")
 
 
 if __name__ == "__main__":

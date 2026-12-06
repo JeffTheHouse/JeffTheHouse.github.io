@@ -51,7 +51,7 @@
         </div>
         <nav class="ran-mini-nav" aria-label="On this page">
           <a href="#leaderboard">Leaderboard</a>
-          <a href="#challenges">Challenges</a>
+          <a href="#challenges">Unresolved</a>
           <a href="#explore">Explore</a>
           <a href="#submit">Submit</a>
         </nav>
@@ -61,15 +61,24 @@
         <div class="ran-section-head">
           <h2 class="section-heading" style="margin: 0;">Tool leaderboard</h2>
           <p class="muted ran-section-note">
-            Ranked by exact solves, then PAR-2 (timeouts count as 2×7200s). Toggle solver vs config view.
+            Default: one configuration on full distance <span class="mono">d</span>, ranked by exact solves then PAR-2
+            (unsolved / overtime = 2×budget). Oracle view picks the best config per solver per instance — not a measured portfolio.
           </p>
         </div>
 
         <div class="control-bar">
           <div class="seg" role="group" aria-label="Leaderboard grain">
-            <button type="button" class="seg-btn active" data-lb-mode="solver">By solver</button>
-            <button type="button" class="seg-btn" data-lb-mode="config">By config</button>
+            <button type="button" class="seg-btn active" data-lb-mode="config">By config</button>
+            <button type="button" class="seg-btn" data-lb-mode="oracle">Oracle (best cfg)</button>
+            <button type="button" class="seg-btn" data-lb-mode="sector">d<sub>Z</sub> sector</button>
           </div>
+          <label class="control-field">
+            <span class="control-label">Budget</span>
+            <select id="lbBudget" class="input-field">
+              <option value="7200">2h (7200s)</option>
+              <option value="21600">6h (21600s)</option>
+            </select>
+          </label>
           <label class="control-field">
             <span class="control-label">Paradigm</span>
             <select id="lbParadigm" class="input-field">
@@ -81,6 +90,7 @@
             Newer tools only
           </label>
         </div>
+        <p class="muted ran-section-note" id="lbViewNote" style="margin-top: -0.35rem;"></p>
 
         <div class="panel table-panel">
           <div class="table-scroll">
@@ -103,8 +113,8 @@
 
         <div class="panel chart-panel">
           <div class="chart-head">
-            <h3 class="mono chart-title">Solved-count cactus (top tools)</h3>
-            <p class="muted chart-note">Cumulative exact solves vs wall-clock time (log scale).</p>
+            <h3 class="mono chart-title" id="cactusTitle">Solved-count cactus (top configs, full d)</h3>
+            <p class="muted chart-note">Cumulative exact solves vs wall-clock time (log scale), within selected budget.</p>
           </div>
           <canvas id="cactusChart" width="960" height="320" aria-label="Cactus plot of solved instances"></canvas>
         </div>
@@ -112,9 +122,9 @@
 
       <section class="ran-section" id="challenges">
         <div class="ran-section-head">
-          <h2 class="section-heading" style="margin: 0;">Open distance challenges</h2>
+          <h2 class="section-heading" style="margin: 0;">Unresolved distances</h2>
           <p class="muted ran-section-note">
-            Codes with unknown or still-unproven exact distance under this protocol — the places new tools matter most.
+            Codes without a settled full-<span class="mono">d</span> value in this suite, or with conflicting sector / joint reports.
           </p>
         </div>
         <div class="challenge-grid" id="challengeGrid"></div>
@@ -223,12 +233,9 @@
         </div>
       </section>
 
-      <p class="ran-footnote muted">
-        Data parsed from the paper appendix benchmark tables. Protocol: per-configuration wall-clock timeout 7200s;
-        many SAT/SMT configs scan weights up to 20. Ranking is descriptive of this suite, not a universal solver ranking.
-        Artifact harness:
-        <a href="https://github.com/guluchen/QDistSAT" target="_blank" rel="noopener noreferrer">guluchen/QDistSAT</a>.
-      </p>
+      <div class="ran-footnote muted" id="ranProvenance">
+        <p>Loading provenance…</p>
+      </div>
     </main>
 
     <footer class="site-footer">
