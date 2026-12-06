@@ -1,0 +1,13 @@
+{
+  "release_id": "20261206r3",
+  "dataset_name": "ranqecc-extended-appendix-tables",
+  "n_table_files": 80,
+  "content_sha256": "47da920533d250080fd2264bea42ff8ca651080c2dddd0e73fdb020398d0bbf5",
+  "archive": "ranqecc-extended-tables-20261206r3.zip",
+  "archive_sha256": "734e4a891ed2c267cff2467a16df28eee2a883a2481851f82e258e5b83acdd44",
+  "archive_url_path": "apps/ranqecc/data/source/ranqecc-extended-tables-20261206r3.zip",
+  "tables_path": "apps/ranqecc/data/source/tables",
+  "description": "Immutable snapshot of the 80-code extended draft appendix longtables used by RanQECC.",
+  "created_on": "2026-12-06",
+  "note": "Public, downloadable source for the extended dataset. Distinct from arXiv:2606.12445 May 2026 (27 codes)."
+}

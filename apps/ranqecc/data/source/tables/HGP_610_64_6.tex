@@ -1,0 +1,68 @@
+% Requires: \usepackage{booktabs, longtable}
+\begin{longtable}{llrrrl p{0.22\textwidth}}
+\caption{\textcolor{red}{Benchmark solver results for \texttt{HGP\_610\_64\_6} ($n=610$, scan $d \leq 20$, timeout 7200\,s per configuration).}} \label{tab:bench-HGP_610_64_6} \\
+\toprule
+Solver & Strategy & Time (s) & Vars & Clauses & Result & Status \\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r}{\textit{Continued on next page}} \\
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+\textcolor{red}{z3py} & \textcolor{red}{seqcounter} & \textcolor{red}{46.736} & \textcolor{red}{5582} & \textcolor{red}{10352} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{z3py} & \textcolor{red}{kmtotalizer} & \textcolor{red}{57.037} & \textcolor{red}{4167} & \textcolor{red}{8821} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cvc5} & \textcolor{red}{seqcounter} & \textcolor{red}{13.052} & \textcolor{red}{5582} & \textcolor{red}{10352} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cvc5} & \textcolor{red}{kmtotalizer} & \textcolor{red}{17.398} & \textcolor{red}{4167} & \textcolor{red}{8821} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{minisat22} & \textcolor{red}{seqcounter} & \textcolor{red}{25.465} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{minisat22} & \textcolor{red}{kmtotalizer} & \textcolor{red}{22.221} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{glucose3} & \textcolor{red}{seqcounter} & \textcolor{red}{25.866} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{glucose3} & \textcolor{red}{kmtotalizer} & \textcolor{red}{17.483} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{glucose4} & \textcolor{red}{seqcounter} & \textcolor{red}{21.328} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{glucose4} & \textcolor{red}{kmtotalizer} & \textcolor{red}{15.777} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{glucose42} & \textcolor{red}{seqcounter} & \textcolor{red}{18.216} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{glucose42} & \textcolor{red}{kmtotalizer} & \textcolor{red}{17.335} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cadical103} & \textcolor{red}{seqcounter} & \textcolor{red}{16.667} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cadical103} & \textcolor{red}{kmtotalizer} & \textcolor{red}{18.277} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cadical153} & \textcolor{red}{seqcounter} & \textcolor{red}{18.481} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cadical153} & \textcolor{red}{kmtotalizer} & \textcolor{red}{10.758} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cadical195} & \textcolor{red}{seqcounter} & \textcolor{red}{14.479} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cadical195} & \textcolor{red}{kmtotalizer} & \textcolor{red}{11.035} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{lingeling} & \textcolor{red}{seqcounter} & \textcolor{red}{107.863} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{lingeling} & \textcolor{red}{kmtotalizer} & \textcolor{red}{79.369} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{maplesat} & \textcolor{red}{seqcounter} & \textcolor{red}{50.032} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{maplesat} & \textcolor{red}{kmtotalizer} & \textcolor{red}{29.187} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{mergesat3} & \textcolor{red}{seqcounter} & \textcolor{red}{57.424} & \textcolor{red}{8456} & \textcolor{red}{21174} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{mergesat3} & \textcolor{red}{kmtotalizer} & \textcolor{red}{41.009} & \textcolor{red}{7041} & \textcolor{red}{19643} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{minicard} & \textcolor{red}{native} & \textcolor{red}{22.348} & \textcolor{red}{4832} & \textcolor{red}{13329} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{gluecard3} & \textcolor{red}{native} & \textcolor{red}{25.085} & \textcolor{red}{4832} & \textcolor{red}{13329} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{gluecard4} & \textcolor{red}{native} & \textcolor{red}{30.963} & \textcolor{red}{4832} & \textcolor{red}{13329} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cryptosat} & \textcolor{red}{seqcounter} & \textcolor{red}{36.612} & \textcolor{red}{5582} & \textcolor{red}{\textasciitilde{}9678} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cryptosat} & \textcolor{red}{kmtotalizer} & \textcolor{red}{18.809} & \textcolor{red}{4167} & \textcolor{red}{\textasciitilde{}8147} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{rc2-g3} & \textcolor{red}{maxsat} & \textcolor{red}{13.310} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{rc2-g4} & \textcolor{red}{maxsat} & \textcolor{red}{12.930} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{rc2-minisat22} & \textcolor{red}{maxsat} & \textcolor{red}{10.518} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{rc2-cadical195} & \textcolor{red}{maxsat} & \textcolor{red}{11.739} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{rc2-cryptosat} & \textcolor{red}{maxsat} & \textcolor{red}{12.962} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{rc2-glucose42} & \textcolor{red}{maxsat} & \textcolor{red}{12.247} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cashw-coreplus} & \textcolor{red}{maxsat} & \textcolor{red}{15.737} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cashw-coreplus-mse22} & \textcolor{red}{maxsat} & \textcolor{red}{16.743} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{evalmaxsat} & \textcolor{red}{maxsat} & \textcolor{red}{608.209} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{maxcdcl} & \textcolor{red}{maxsat} & \textcolor{red}{17.400} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{open-wbo} & \textcolor{red}{maxsat} & \textcolor{red}{10.861} & \textcolor{red}{4832} & \textcolor{red}{14002} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{distqldpc} & \textcolor{red}{no-card} & \textcolor{red}{9.740} & \textcolor{red}{4832} & \textcolor{red}{\textasciitilde{}10632} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{distqldpc} & \textcolor{red}{card-mto} & \textcolor{red}{15.190} & \textcolor{red}{9898} & \textcolor{red}{\textasciitilde{}10632} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cd-gurobi} & \textcolor{red}{GurobiDist} & \textcolor{red}{24.101} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cd-mip-scip} & \textcolor{red}{MIPDist} & \textcolor{red}{35.715} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cd-m4ri-cc} & \textcolor{red}{dist\_m4ri\_CC} & \textcolor{red}{0.154} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{cd-magma} & \textcolor{red}{magmaMinWord} & \textcolor{red}{20.816} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{distqldpc-cc} & \textcolor{red}{cc} & \textcolor{red}{0.522} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{distqldpc-maxsat} & \textcolor{red}{maxsat} & \textcolor{red}{13.435} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{qubitserf} & \textcolor{red}{cc} & \textcolor{red}{1.165} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{tropidist} & \textcolor{red}{dX} & \textcolor{red}{3.166} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\textcolor{red}{tropidist} & \textcolor{red}{dZ} & \textcolor{red}{3.331} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{6} & \textcolor{red}{\texttt{OK}} \\
+\midrule
+\multicolumn{7}{l}{\textit{\textcolor{red}{Completed: 50/51}}} \\
+\multicolumn{7}{l}{\textit{\textcolor{red}{Fastest: cd-m4ri-cc (dist\_m4ri\_CC) in 0.154s}}} \\
+\end{longtable}

@@ -1,0 +1,67 @@
+% Requires: \usepackage{booktabs, longtable}
+\begin{longtable}{llrrrl p{0.22\textwidth}}
+\caption{\textcolor{red}{Benchmark solver results for \texttt{TN\_648\_14\_23to28} ($n=648$, scan $d \leq 20$, timeout 21600\,s per configuration).}} \label{tab:bench-TN_648_14_23to28} \\
+\toprule
+Solver & Strategy & Time (s) & Vars & Clauses & Result & Status \\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r}{\textit{Continued on next page}} \\
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+\textcolor{red}{z3py} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{7723} & \textcolor{red}{14754} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{z3py} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{4310} & \textcolor{red}{9097} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cvc5} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{5824} & \textcolor{red}{10962} & \textcolor{red}{$\geq$7} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cvc5} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{4303} & \textcolor{red}{9213} & \textcolor{red}{$\geq$7} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{minisat22} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{minisat22} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12330} & \textcolor{red}{41271} & \textcolor{red}{$\geq$9} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{glucose3} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{glucose3} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40021} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{glucose4} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{glucose4} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40020} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{glucose42} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{glucose42} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40020} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cadical103} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cadical103} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40021} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cadical153} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cadical153} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40021} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cadical195} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cadical195} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40021} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{lingeling} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{15623} & \textcolor{red}{45678} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{lingeling} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12330} & \textcolor{red}{41271} & \textcolor{red}{$\geq$9} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{maplesat} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{16252} & \textcolor{red}{46934} & \textcolor{red}{$\geq$11} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{maplesat} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40021} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{mergesat3} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{15623} & \textcolor{red}{45678} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{mergesat3} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{12210} & \textcolor{red}{40021} & \textcolor{red}{$\geq$10} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{minicard} & \textcolor{red}{native} & \textcolor{red}{21600.000} & \textcolor{red}{9872} & \textcolor{red}{33547} & \textcolor{red}{$\geq$7} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{gluecard3} & \textcolor{red}{native} & \textcolor{red}{21600.000} & \textcolor{red}{9872} & \textcolor{red}{33547} & \textcolor{red}{$\geq$7} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{gluecard4} & \textcolor{red}{native} & \textcolor{red}{21600.000} & \textcolor{red}{9872} & \textcolor{red}{33547} & \textcolor{red}{$\geq$7} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cryptosat} & \textcolor{red}{seqcounter} & \textcolor{red}{21600.000} & \textcolor{red}{8979} & \textcolor{red}{-} & \textcolor{red}{$\geq$12} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cryptosat} & \textcolor{red}{kmtotalizer} & \textcolor{red}{21600.000} & \textcolor{red}{4310} & \textcolor{red}{-} & \textcolor{red}{$\geq$12} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{rc2-g3} & \textcolor{red}{maxsat} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{rc2-g4} & \textcolor{red}{maxsat} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{rc2-minisat22} & \textcolor{red}{maxsat} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{rc2-cadical195} & \textcolor{red}{maxsat} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{rc2-cryptosat} & \textcolor{red}{maxsat} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{rc2-glucose42} & \textcolor{red}{maxsat} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cashw-coreplus} & \textcolor{red}{maxsat} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{MaxSAT solver cashw-coreplus timed out after 21600.0s.}} \\
+\textcolor{red}{cashw-coreplus-mse22} & \textcolor{red}{maxsat} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{MaxSAT solver cashw-coreplus-mse22 timed out after 21600.0s.}} \\
+\textcolor{red}{evalmaxsat} & \textcolor{red}{maxsat} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{MaxSAT solver evalmaxsat timed out after 21600.0s.}} \\
+\textcolor{red}{maxcdcl} & \textcolor{red}{maxsat} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{MaxSAT solver maxcdcl timed out after 21600.0s.}} \\
+\textcolor{red}{open-wbo} & \textcolor{red}{maxsat} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{MaxSAT solver open-wbo timed out after 21600.0s.}} \\
+\textcolor{red}{distqldpc} & \textcolor{red}{no-card} & \textcolor{red}{21600.065} & \textcolor{red}{-} & \textcolor{red}{\textasciitilde{}30842} & \textcolor{red}{$\geq$8} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{distqldpc} & \textcolor{red}{card-mto} & \textcolor{red}{21600.061} & \textcolor{red}{-} & \textcolor{red}{\textasciitilde{}30842} & \textcolor{red}{$\geq$8} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cd-gurobi} & \textcolor{red}{GurobiDist} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cd-mip-scip} & \textcolor{red}{MIPDist} & \textcolor{red}{21600.000} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cd-m4ri-cc} & \textcolor{red}{dist\_m4ri\_CC} & \textcolor{red}{21601.555} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{cd-magma} & \textcolor{red}{magmaMinWord} & \textcolor{red}{32.523} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{distqldpc-cc} & \textcolor{red}{cc} & \textcolor{red}{21600.046} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{[21,31]} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{distqldpc-maxsat} & \textcolor{red}{maxsat} & \textcolor{red}{21600.078} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{[9,31]} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{qubitserf} & \textcolor{red}{cc} & \textcolor{red}{21660.113} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{tropidist} & \textcolor{red}{dX} & \textcolor{red}{21600.229} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{$\geq$21} & \textcolor{red}{\texttt{timeout}} \\
+\textcolor{red}{tropidist} & \textcolor{red}{dZ} & \textcolor{red}{21600.239} & \textcolor{red}{-} & \textcolor{red}{-} & \textcolor{red}{$\geq$21} & \textcolor{red}{\texttt{timeout}} \\
+\midrule
+\multicolumn{7}{l}{\textit{\textcolor{red}{Completed: 0/51}}} \\
+\end{longtable}

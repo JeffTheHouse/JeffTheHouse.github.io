@@ -2,6 +2,7 @@
   "meta": {
     "name": "RanQECC",
     "title": "Exact QLDPC Distance Benchmark",
+    "release_id": "20261206r3",
     "extracted_on": "2026-12-06",
     "harness": "https://github.com/guluchen/QDistSAT",
     "provenance": {
@@ -17,7 +18,8 @@
         "url": "https://arxiv.org/abs/2606.12445"
       },
       "this_site_dataset": {
-        "description": "Extended working-draft appendix longtables under paper/2606.12445/tables (80 codes), including later purple-row tools not in the May 2026 arXiv snapshot.",
+        "description": "Extended draft appendix longtables (80 codes), including later purple-row tools not in the May 2026 arXiv snapshot. Bundled as a public immutable snapshot under apps/ranqecc/data/source/.",
+        "release_id": "20261206r3",
         "n_codes": 80,
         "n_codes_overlapping_may2026_suite": 27,
         "later_tools": [
@@ -27,12 +29,17 @@
           "tropidist"
         ],
         "n_later_tool_runs": 400,
-        "tables_glob": "/home/reza/SINICA_Server/paper/2606.12445/tables",
-        "not_the_arxiv_may2026_snapshot": true
+        "tables_path": "/home/reza/SINICA_Server/JeffTheHouse.github.io/apps/ranqecc/data/source/tables",
+        "not_the_arxiv_may2026_snapshot": true,
+        "public_archive": "https://jeffthehouse.github.io/apps/ranqecc/data/source/ranqecc-extended-tables-20261206r3.zip",
+        "public_manifest": "https://jeffthehouse.github.io/apps/ranqecc/data/source/MANIFEST.json",
+        "content_sha256": "47da920533d250080fd2264bea42ff8ca651080c2dddd0e73fdb020398d0bbf5",
+        "archive_sha256": "734e4a891ed2c267cff2467a16df28eee2a883a2481851f82e258e5b83acdd44",
+        "n_table_files": 80
       }
     },
-    "source": "Extended draft appendix tables (80 codes) derived from the arXiv:2606.12445 line of work; not identical to the published May 2026 27-code / 46-config snapshot.",
-    "artifact_tag": "extended-draft-tables-not-may2026-arxiv-snapshot",
+    "source": "Extended draft appendix tables (80 codes) derived from the arXiv:2606.12445 line of work; not identical to the published May 2026 27-code / 46-config snapshot. Source tables are published under apps/ranqecc/data/source/ with content/archive SHA-256.",
+    "artifact_tag": "20261206r3",
     "n_codes": 80,
     "n_configs_joint": 45,
     "n_solvers": 32,

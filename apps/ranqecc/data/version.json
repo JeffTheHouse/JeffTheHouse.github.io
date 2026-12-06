@@ -1,0 +1,10 @@
+{
+  "release_id": "20261206r3",
+  "assets_query": "v=20261206r3",
+  "dataset": {
+    "manifest": "data/source/MANIFEST.json",
+    "archive": "data/source/ranqecc-extended-tables-20261206r3.zip",
+    "content_sha256": "47da920533d250080fd2264bea42ff8ca651080c2dddd0e73fdb020398d0bbf5",
+    "archive_sha256": "734e4a891ed2c267cff2467a16df28eee2a883a2481851f82e258e5b83acdd44"
+  }
+}

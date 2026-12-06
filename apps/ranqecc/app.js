@@ -1,6 +1,10 @@
 (() => {
   "use strict";
 
+  // Keep in sync with index.html asset query, RELEASE, and data/version.json.
+  const RELEASE = "20261206r3";
+  const asset = (path) => `${path}?v=${encodeURIComponent(RELEASE)}`;
+
   const state = {
     benchmark: null,
     leaderboard: null,
@@ -98,15 +102,15 @@
 
   async function loadData() {
     const [benchmark, leaderboard, tools] = await Promise.all([
-      fetch("data/benchmark.json").then((r) => {
+      fetch(asset("data/benchmark.json")).then((r) => {
         if (!r.ok) throw new Error(`benchmark.json ${r.status}`);
         return r.json();
       }),
-      fetch("data/leaderboard.json").then((r) => {
+      fetch(asset("data/leaderboard.json")).then((r) => {
         if (!r.ok) throw new Error(`leaderboard.json ${r.status}`);
         return r.json();
       }),
-      fetch("data/tools.json").then((r) => {
+      fetch(asset("data/tools.json")).then((r) => {
         if (!r.ok) throw new Error(`tools.json ${r.status}`);
         return r.json();
       }),
@@ -115,6 +119,12 @@
     state.leaderboard = leaderboard;
     state.tools = tools;
     state.lbBudget = String(Math.round(leaderboard.primary_budget_s || 7200));
+    const metaRelease = benchmark?.meta?.release_id;
+    if (metaRelease && metaRelease !== RELEASE) {
+      console.warn(
+        `RanQECC asset release ${RELEASE} differs from data release ${metaRelease}; hard-refresh if UI looks stale.`
+      );
+    }
   }
 
   function toolMeta(solver) {
@@ -135,6 +145,7 @@
     const disagree = m.n_codes_with_disagreements || 0;
     const pub = m.provenance?.published_paper;
     $("#protocolChips").innerHTML = [
+      `release ${m.release_id || RELEASE}`,
       `${m.n_codes} codes (extended draft)`,
       pub ? `arXiv snapshot: ${pub.n_codes} codes / ${pub.n_configs} configs` : null,
       `${m.n_configs_joint ?? m.n_configs ?? "—"} joint configs here`,
@@ -253,7 +264,8 @@
         }
         const newBadge = r.is_new_tool ? `<span class="badge-new">new</span>` : "";
         const frac = r.solved_frac || 0;
-        return `<tr data-tool="${escapeHtml(r.solver)}" data-strategy="${escapeHtml(r.strategy || "")}">
+        const target = r.target || (state.lbMode === "sector" ? "dZ" : "d");
+        return `<tr data-tool="${escapeHtml(r.solver)}" data-strategy="${escapeHtml(r.strategy || "")}" data-target="${escapeHtml(target)}" data-from-mode="${escapeHtml(state.lbMode)}">
           <td><span class="rank-pill ${rank <= 3 ? "top3" : ""}">${rank}</span></td>
           <td>${name}${newBadge}</td>
           <td>${escapeHtml(r.paradigm || "—")}</td>
@@ -277,8 +289,17 @@
         state.search = tr.dataset.tool || "";
         $("#exploreSearch").value = state.search;
         renderExplore();
-        const first = $(`#exploreTable tbody tr[data-id="${CSS.escape(tr.dataset.tool)}"]`);
-        if (first) first.click();
+        showToolDetail(tr.dataset.tool, {
+          target: tr.dataset.target || (state.lbMode === "sector" ? "dZ" : "d"),
+          strategy: tr.dataset.strategy || null,
+          fromMode: tr.dataset.fromMode || state.lbMode,
+        });
+        const exploreBody = $("#exploreTable tbody");
+        const first = exploreBody?.querySelector(`tr[data-id="${CSS.escape(tr.dataset.tool)}"]`);
+        if (first && exploreBody) {
+          exploreBody.querySelectorAll("tr").forEach((x) => x.classList.remove("active"));
+          first.classList.add("active");
+        }
         document.getElementById("explore").scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });
@@ -598,7 +619,11 @@
       const rows = filteredTools();
       tbody.innerHTML = rows
         .map(
-          (t) => `<tr data-id="${escapeHtml(t.solver)}" data-kind="tool">
+          (t) => {
+            const target = t.target || (t.detail_kind === "sector_dZ" ? "dZ" : "d");
+            return `<tr data-id="${escapeHtml(t.solver)}" data-kind="tool" data-target="${escapeHtml(target)}" data-from-mode="${escapeHtml(
+              t.detail_kind === "sector_dZ" ? "sector" : "oracle"
+            )}" data-strategy="${escapeHtml(t.strategy || "")}">
           <td>${t.rank ?? "—"}</td>
           <td>${escapeHtml(t.solver)}${t.is_new_tool ? '<span class="badge-new">new</span>' : ""}${
             t.detail_kind === "sector_dZ" ? '<span class="badge-sector">dZ</span>' : ""
@@ -607,7 +632,8 @@
           <td class="num">${t.solved}/${t.n_codes}</td>
           <td class="num">${fmtTime(t.median_time_s)}</td>
           <td class="num">${fmtNum(t.par2, 0)}</td>
-        </tr>`
+        </tr>`;
+          }
         )
         .join("");
     }
@@ -617,7 +643,12 @@
         tbody.querySelectorAll("tr").forEach((x) => x.classList.remove("active"));
         tr.classList.add("active");
         if (tr.dataset.kind === "code") showCodeDetail(tr.dataset.id);
-        else showToolDetail(tr.dataset.id);
+        else
+          showToolDetail(tr.dataset.id, {
+            target: tr.dataset.target || "d",
+            strategy: tr.dataset.strategy || null,
+            fromMode: tr.dataset.fromMode || "oracle",
+          });
       });
     });
 
@@ -708,16 +739,52 @@
       </div>`;
   }
 
-  function showToolDetail(solver) {
+  function resolveToolRow(solver, opts = {}) {
     const board = boardForBudget();
-    const tool =
-      allToolRows().find((t) => t.solver === solver) ||
-      (board.by_best_config_per_instance || []).find((t) => t.solver === solver) ||
-      (board.by_sector_dZ_config || []).find((t) => t.solver === solver);
+    const fromMode = opts.fromMode || null;
+    const wantTarget = opts.target || null;
+    if (fromMode === "sector" || wantTarget === "dZ") {
+      const sector = (board.by_sector_dZ_config || []).find(
+        (t) =>
+          t.solver === solver &&
+          (!opts.strategy || t.strategy === opts.strategy)
+      ) || (board.by_sector_dZ_config || []).find((t) => t.solver === solver);
+      if (sector) {
+        return { ...sector, detail_kind: "sector_dZ", view_target: "dZ" };
+      }
+    }
+    if (fromMode === "config" || (wantTarget === "d" && opts.strategy)) {
+      const cfg = (board.by_config || []).find(
+        (t) =>
+          t.solver === solver &&
+          (!opts.strategy || t.strategy === opts.strategy)
+      );
+      if (cfg) return { ...cfg, detail_kind: "config", view_target: "d" };
+    }
+    const oracle = (board.by_best_config_per_instance || []).find((t) => t.solver === solver);
+    if (oracle) return { ...oracle, detail_kind: "oracle", view_target: "d" };
+    const sectorFallback = (board.by_sector_dZ_config || []).find((t) => t.solver === solver);
+    if (sectorFallback) {
+      return { ...sectorFallback, detail_kind: "sector_dZ", view_target: "dZ" };
+    }
+    return null;
+  }
+
+  function showToolDetail(solver, opts = {}) {
+    const tool = resolveToolRow(solver, opts);
     if (!tool) return;
-    state.selected = { kind: "tool", id: solver };
+    const viewTarget = opts.target || tool.view_target || tool.target || "d";
+    const preferStrategy = opts.strategy || tool.strategy || null;
+    const fromMode = opts.fromMode || tool.detail_kind || "oracle";
+    const sectorView = viewTarget === "dZ" || fromMode === "sector" || tool.detail_kind === "sector_dZ";
+    state.selected = {
+      kind: "tool",
+      id: solver,
+      target: viewTarget,
+      strategy: preferStrategy,
+      fromMode,
+    };
     const budget = budgetSeconds();
-    const sectorOnly = tool.detail_kind === "sector_dZ" || tool.target === "dZ";
 
     const perCode = state.benchmark.codes
       .map((code) => {
@@ -727,11 +794,17 @@
             stem: code.stem,
             distance: distanceLabel(code),
             best: null,
-            any: { status: "untested", strategy: "—", target: sectorOnly ? "dZ" : "d", time_s: null },
+            any: {
+              status: "untested",
+              strategy: "—",
+              target: sectorView ? "dZ" : "d",
+              time_s: null,
+            },
             note: "untested",
           };
         }
-        if (solver === "tropidist" && !sectorOnly) {
+        // Full-d oracle for TropiDist only when not opened from the sector board.
+        if (solver === "tropidist" && !sectorView && viewTarget === "d") {
           const pair = tropidistPairTime(code, budget);
           return {
             stem: code.stem,
@@ -741,8 +814,12 @@
             note: pair != null ? "sum" : null,
           };
         }
-        const target = sectorOnly ? "dZ" : "d";
-        const runs = runsAll.filter((r) => r.target === target);
+        const target = sectorView ? "dZ" : viewTarget || "d";
+        let runs = runsAll.filter((r) => r.target === target);
+        if (preferStrategy && sectorView) {
+          const narrowed = runs.filter((r) => r.strategy === preferStrategy);
+          if (narrowed.length) runs = narrowed;
+        }
         const ok = runs.filter(
           (r) =>
             r.status === "ok" &&
@@ -768,18 +845,29 @@
       });
 
     const displayName = toolMeta(solver)?.name || solver;
-    const note = tool.note ? `<p class="detail-sub muted">${escapeHtml(tool.note)}</p>` : "";
-    const rankLabel = sectorOnly ? `dZ-sector rank #${tool.rank}` : `oracle rank #${tool.rank}`;
+    const noteBits = [];
+    if (tool.note) noteBits.push(tool.note);
+    if (sectorView) {
+      noteBits.push("Detail view locked to sector target d_Z from the selected leaderboard row.");
+    }
+    const note = noteBits.length
+      ? `<p class="detail-sub muted">${escapeHtml(noteBits.join(" "))}</p>`
+      : "";
+    const rankLabel = sectorView
+      ? `dZ-sector rank #${tool.rank}`
+      : fromMode === "config"
+        ? `config rank #${tool.rank}`
+        : `oracle rank #${tool.rank}`;
     $("#detailPanel").innerHTML = `
       <h3 class="detail-title">${escapeHtml(displayName)}</h3>
-      <p class="detail-sub muted"><span class="mono">${escapeHtml(solver)}</span> · ${escapeHtml(tool.paradigm || "—")} · ${rankLabel} · eligibility ${budget}s</p>
+      <p class="detail-sub muted"><span class="mono">${escapeHtml(solver)}</span> · ${escapeHtml(tool.paradigm || "—")} · ${rankLabel} · eligibility ${budget}s · target ${escapeHtml(viewTarget)}${preferStrategy && sectorView ? ` · strategy ${escapeHtml(preferStrategy)}` : ""}</p>
       ${note}
       ${renderToolLinks(solver)}
       <div class="detail-stats">
         <span class="chip">${tool.solved}/${tool.n_codes} solved</span>
         <span class="chip">median ${fmtTime(tool.median_time_s)}</span>
         <span class="chip">Σ pen. time ${fmtNum(tool.par2, 0)}s</span>
-        ${sectorOnly ? `<span class="chip">target dZ</span>` : `<span class="chip">target d</span>`}
+        <span class="chip">target ${escapeHtml(viewTarget)}</span>
       </div>
       <div class="detail-table-wrap">
         <table class="data-table">
@@ -833,8 +921,18 @@
         Currently ${m.n_codes} codes / ${m.n_configs_joint} joint configs
         (${site?.n_codes_overlapping_may2026_suite ?? "?"} overlap the May suite).
         Later tools: <span class="mono">${escapeHtml((site?.later_tools || []).join(", ") || "—")}</span>.
+        Release <span class="mono">${escapeHtml(m.release_id || RELEASE)}</span>
+        (assets <span class="mono">?v=${escapeHtml(RELEASE)}</span>).
         Extracted ${escapeHtml(m.extracted_on || "?")}.
-        Tag <span class="mono">${escapeHtml(m.artifact_tag || "—")}</span>.
+        ${
+          site?.public_archive
+            ? `Download tables:
+               <a href="${escapeHtml(site.public_archive)}" target="_blank" rel="noopener noreferrer">zip archive</a>
+               (SHA-256 <span class="mono">${escapeHtml((site.archive_sha256 || "").slice(0, 12))}…</span>;
+               content <span class="mono">${escapeHtml((site.content_sha256 || "").slice(0, 12))}…</span>).
+               <a href="${escapeHtml(site.public_manifest || "data/source/MANIFEST.json")}" target="_blank" rel="noopener noreferrer">MANIFEST</a>.`
+            : ""
+        }
       </p>
       <p>
         Ranking uses single-config full <span class="mono">d</span>; column
@@ -875,7 +973,13 @@
         renderChips();
         renderLeaderboard();
         if (state.exploreMode === "tools") renderExplore();
-        if (state.selected?.kind === "tool") showToolDetail(state.selected.id);
+        if (state.selected?.kind === "tool") {
+          showToolDetail(state.selected.id, {
+            target: state.selected.target,
+            strategy: state.selected.strategy,
+            fromMode: state.selected.fromMode,
+          });
+        }
       });
     }
 

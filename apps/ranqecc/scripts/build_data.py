@@ -911,12 +911,21 @@ def unresolved_instances(codes: list[dict]) -> list[dict]:
     return out
 
 
+def load_source_manifest(out_dir: Path) -> dict | None:
+    path = out_dir / "source" / "MANIFEST.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def main():
     ap = argparse.ArgumentParser()
+    default_tables = Path(__file__).resolve().parents[1] / "data" / "source" / "tables"
     ap.add_argument(
         "--tables",
         type=Path,
-        default=Path("/home/reza/SINICA_Server/paper/2606.12445/tables"),
+        default=default_tables,
+        help="Directory of appendix longtables (.tex). Defaults to the published bundled snapshot.",
     )
     ap.add_argument(
         "--out",
@@ -933,6 +942,13 @@ def main():
     boards = {str(int(b)): build_leaderboard(codes, b) for b in BUDGETS}
     primary = boards[str(int(TIMEOUT_DEFAULT))]
     unresolved = unresolved_instances(codes)
+    source_manifest = load_source_manifest(args.out)
+    release_id = None
+    release_path = Path(__file__).resolve().parents[1] / "RELEASE"
+    if release_path.exists():
+        release_id = release_path.read_text(encoding="utf-8").strip() or None
+    if source_manifest and not release_id:
+        release_id = source_manifest.get("release_id")
 
     families = sorted({c["family"] for c in codes})
     paradigms = sorted({r["paradigm"] for c in codes for r in c["runs"]})
@@ -974,10 +990,36 @@ def main():
                 ),
             }
 
+    archive_name = (source_manifest or {}).get("archive")
+    site_dataset = {
+        "description": (
+            "Extended draft appendix longtables (80 codes), including later purple-row tools "
+            "not in the May 2026 arXiv snapshot. Bundled as a public immutable snapshot under "
+            "apps/ranqecc/data/source/."
+        ),
+        "release_id": release_id or (source_manifest or {}).get("release_id"),
+        "n_codes": len(codes),
+        "n_codes_overlapping_may2026_suite": n_may_codes,
+        "later_tools": sorted(NEW_TOOLS),
+        "n_later_tool_runs": n_later_tool_runs,
+        "tables_path": str(args.tables),
+        "not_the_arxiv_may2026_snapshot": True,
+        "public_archive": (
+            f"https://jeffthehouse.github.io/apps/ranqecc/data/source/{archive_name}"
+            if archive_name
+            else None
+        ),
+        "public_manifest": "https://jeffthehouse.github.io/apps/ranqecc/data/source/MANIFEST.json",
+        "content_sha256": (source_manifest or {}).get("content_sha256"),
+        "archive_sha256": (source_manifest or {}).get("archive_sha256"),
+        "n_table_files": (source_manifest or {}).get("n_table_files", len(files)),
+    }
+
     benchmark = {
         "meta": {
             "name": "RanQECC",
             "title": "Exact QLDPC Distance Benchmark",
+            "release_id": release_id,
             "extracted_on": date.today().isoformat(),
             "harness": "https://github.com/guluchen/QDistSAT",
             "provenance": {
@@ -992,24 +1034,14 @@ def main():
                     "timeout_s": 7200,
                     "url": "https://arxiv.org/abs/2606.12445",
                 },
-                "this_site_dataset": {
-                    "description": (
-                        "Extended working-draft appendix longtables under paper/2606.12445/tables "
-                        "(80 codes), including later purple-row tools not in the May 2026 arXiv snapshot."
-                    ),
-                    "n_codes": len(codes),
-                    "n_codes_overlapping_may2026_suite": n_may_codes,
-                    "later_tools": sorted(NEW_TOOLS),
-                    "n_later_tool_runs": n_later_tool_runs,
-                    "tables_glob": str(args.tables),
-                    "not_the_arxiv_may2026_snapshot": True,
-                },
+                "this_site_dataset": site_dataset,
             },
             "source": (
                 "Extended draft appendix tables (80 codes) derived from the arXiv:2606.12445 line of work; "
-                "not identical to the published May 2026 27-code / 46-config snapshot."
+                "not identical to the published May 2026 27-code / 46-config snapshot. "
+                "Source tables are published under apps/ranqecc/data/source/ with content/archive SHA-256."
             ),
-            "artifact_tag": "extended-draft-tables-not-may2026-arxiv-snapshot",
+            "artifact_tag": release_id or "extended-draft-tables-not-may2026-arxiv-snapshot",
             "n_codes": len(codes),
             "n_configs_joint": len(primary["by_config"]),
             "n_solvers": len(primary["by_best_config_per_instance"]),
