@@ -32,13 +32,18 @@
     return Number(n).toFixed(digits);
   }
 
-  function statusBadge(status) {
+  function statusBadge(status, timingStatus) {
     const s = (status || "").toLowerCase();
-    if (s === "ok") return `<span class="status status-ok">OK</span>`;
-    if (s === "timeout") return `<span class="status status-timeout">timeout</span>`;
-    if (s === "error" || s === "fail" || s === "failed")
-      return `<span class="status status-error">${escapeHtml(status)}</span>`;
-    return `<span class="status status-other">${escapeHtml(status || "—")}</span>`;
+    let badge;
+    if (s === "ok") badge = `<span class="status status-ok">OK</span>`;
+    else if (s === "timeout") badge = `<span class="status status-timeout">timeout</span>`;
+    else if (s === "error" || s === "fail" || s === "failed")
+      badge = `<span class="status status-error">${escapeHtml(status)}</span>`;
+    else badge = `<span class="status status-other">${escapeHtml(status || "—")}</span>`;
+    if (timingStatus === "missing_wall_time") {
+      badge += `<span class="status status-missing" title="Time cell blank in appendix table">no wall time</span>`;
+    }
+    return badge;
   }
 
   function kindBadge(kind) {
@@ -74,6 +79,12 @@
     if (code.published_d != null) return `pub ${code.published_d}`;
     if (code.reported_d != null) return `pub ${code.reported_d}`;
     return "?";
+  }
+
+  function boundsCaption(code) {
+    if (code.distance != null) return "";
+    if (code.best_lower == null && code.best_upper == null) return "";
+    return "best across all recorded runs";
   }
 
   function boardForBudget() {
@@ -122,17 +133,36 @@
     const m = state.benchmark.meta;
     const unresolved = (state.benchmark.unresolved || state.benchmark.challenges || []).length;
     const disagree = m.n_codes_with_disagreements || 0;
+    const pub = m.provenance?.published_paper;
     $("#protocolChips").innerHTML = [
-      `${m.n_codes} codes`,
-      `${m.n_configs_joint ?? m.n_configs ?? "—"} joint configs`,
-      `${m.n_solvers} solvers`,
-      `budget ${state.lbBudget}s`,
+      `${m.n_codes} codes (extended draft)`,
+      pub ? `arXiv snapshot: ${pub.n_codes} codes / ${pub.n_configs} configs` : null,
+      `${m.n_configs_joint ?? m.n_configs ?? "—"} joint configs here`,
+      `eligibility ${state.lbBudget}s`,
       `${unresolved} unresolved`,
       disagree ? `${disagree} disputed` : null,
     ]
       .filter(Boolean)
       .map((t) => `<span class="chip">${escapeHtml(t)}</span>`)
       .join("");
+  }
+
+  function renderBudgetNote() {
+    const el = $("#lbBudgetNote");
+    if (!el) return;
+    const board = boardForBudget();
+    if (state.lbBudget === "21600") {
+      const q = board.six_hour_qualification || {};
+      el.hidden = false;
+      el.textContent =
+        q.note ||
+        "6h view rescores recorded times against 21600s; it is not a uniform six-hour experiment.";
+    } else {
+      el.hidden = false;
+      el.textContent =
+        board.budget_interpretation ||
+        "2h is the primary protocol from arXiv:2606.12445. Timeouts with blank time cells are marked separately from untested configs.";
+    }
   }
 
   function fillFilters() {
@@ -200,6 +230,8 @@
             ? "Best joint-d config per solver per instance (oracle). TropiDist uses t(dX)+t(dZ)."
             : "Sector d_Z only — not full code distance.");
     }
+
+    renderBudgetNote();
 
     const rows = currentLbRows();
     if (!rows.length) {
@@ -280,24 +312,21 @@
   }
 
   function cactusSeries() {
-    const board = boardForBudget();
     const budget = budgetSeconds();
+    const mode = state.lbMode;
     const chartTitle = $("#cactusTitle");
-    let top;
-    let mode = state.lbMode;
+    const top = currentLbRows().slice(0, 6);
 
-    if (mode === "config") {
-      top = (board.by_config || []).slice(0, 6);
-      if (chartTitle) chartTitle.textContent = "Solved-count cactus (top configs, full d)";
-    } else if (mode === "sector") {
-      top = (board.by_sector_dZ_config || []).slice(0, 6);
-      if (chartTitle) chartTitle.textContent = "Solved-count cactus (top d_Z sector configs)";
-    } else {
-      top = (board.by_best_config_per_instance || []).slice(0, 6);
-      if (chartTitle) chartTitle.textContent = "Solved-count cactus (oracle / best config)";
+    if (chartTitle) {
+      chartTitle.textContent =
+        mode === "config"
+          ? "Solved-count cactus (filtered top configs, full d)"
+          : mode === "sector"
+            ? "Solved-count cactus (filtered top d_Z configs)"
+            : "Solved-count cactus (filtered oracle tools)";
     }
 
-    return top.map((row) => {
+    return top.map((row, idx) => {
       const times = [];
       for (const code of state.benchmark.codes) {
         if (mode === "oracle" && row.solver === "tropidist") {
@@ -311,6 +340,7 @@
             if (r.solver !== row.solver) return false;
             if (r.target !== target) return false;
             if (r.status !== "ok" || r.result_kind !== "exact" || r.time_s == null) return false;
+            if (r.timing_status === "missing_wall_time") return false;
             if (r.time_s > budget + 1e-9) return false;
             if ((mode === "config" || mode === "sector") && row.strategy && r.strategy !== row.strategy)
               return false;
@@ -325,8 +355,27 @@
         mode === "config" || mode === "sector"
           ? `${row.solver}/${row.strategy || "?"}`
           : row.solver;
-      return { name, points, colorIndex: (row.rank || 1) - 1 };
+      return { name, points, colorIndex: idx };
     });
+  }
+
+  function niceLogTicks(logMin, logMax) {
+    const candidates = [0.001, 0.01, 0.1, 1, 10, 60, 600, 3600, 7200, 21600];
+    const ticks = candidates.filter((t) => {
+      const lt = Math.log10(t);
+      return lt >= logMin - 1e-9 && lt <= logMax + 1e-9;
+    });
+    if (!ticks.length) {
+      ticks.push(Math.pow(10, logMin), Math.pow(10, logMax));
+    }
+    return ticks;
+  }
+
+  function fmtTick(t) {
+    if (t < 1) return t.toString();
+    if (t < 60) return `${t}s`;
+    if (t < 3600) return `${t / 60}m`;
+    return `${t / 3600}h`;
   }
 
   function drawCactus() {
@@ -334,13 +383,13 @@
     if (!canvas) return;
     const dpr = window.devicePixelRatio || 1;
     const cssW = canvas.clientWidth || 960;
-    const cssH = 320;
+    const cssH = 360;
     canvas.width = Math.floor(cssW * dpr);
     canvas.height = Math.floor(cssH * dpr);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const pad = { l: 44, r: 16, t: 18, b: 36 };
+    const pad = { l: 48, r: 16, t: 44, b: 52 };
     const w = cssW - pad.l - pad.r;
     const h = cssH - pad.t - pad.b;
     ctx.clearRect(0, 0, cssW, cssH);
@@ -387,17 +436,38 @@
     ctx.font = "11px JetBrains Mono, monospace";
     ctx.fillText("0", pad.l - 18, pad.t + h + 4);
     ctx.fillText(String(maxN), pad.l - 28, pad.t + 10);
-    ctx.fillText("time (log s)", pad.l + w / 2 - 30, cssH - 8);
     ctx.fillText("solved", 6, pad.t + h / 2);
 
+    // Numerical time ticks on log axis
+    ctx.strokeStyle = "rgba(148, 179, 159, 0.25)";
+    niceLogTicks(logMin, logMax).forEach((t) => {
+      const x = xOf(t);
+      ctx.beginPath();
+      ctx.moveTo(x, pad.t);
+      ctx.lineTo(x, pad.t + h);
+      ctx.stroke();
+      ctx.fillStyle = "#94b39f";
+      const label = fmtTick(t);
+      ctx.fillText(label, x - ctx.measureText(label).width / 2, pad.t + h + 16);
+    });
+    ctx.fillStyle = "#94b39f";
+    ctx.fillText("time (log s)", pad.l + w / 2 - 36, cssH - 8);
+
+    // Wrapped legend
     let lx = pad.l;
-    const ly = 12;
+    let ly = 14;
+    const legendRight = cssW - 8;
     series.forEach((s, i) => {
+      const need = ctx.measureText(s.name).width + 28;
+      if (lx + need > legendRight) {
+        lx = pad.l;
+        ly += 14;
+      }
       ctx.fillStyle = colors[i % colors.length];
       ctx.fillRect(lx, ly - 7, 10, 10);
       ctx.fillStyle = "#e6f4ea";
       ctx.fillText(s.name, lx + 14, ly + 2);
-      lx += ctx.measureText(s.name).width + 34;
+      lx += need;
     });
   }
 
@@ -413,7 +483,9 @@
         const boundBits = [];
         if (c.best_lower != null) boundBits.push(`≥${c.best_lower}`);
         if (c.best_upper != null) boundBits.push(`≤${c.best_upper}`);
-        const bound = boundBits.length ? boundBits.join(" · ") : "no certified bound in table";
+        const bound = boundBits.length
+          ? `${boundBits.join(" · ")} (all recorded runs)`
+          : "no certified bound in table";
         const disputed = c.disagreements?.length
           ? `<div class="challenge-dispute">disputed: ${escapeHtml(
               c.disagreements.map((d) => d.target).join(", ")
@@ -463,10 +535,27 @@
     });
   }
 
+  function allToolRows() {
+    const board = boardForBudget();
+    const bySolver = new Map();
+    for (const t of board.by_best_config_per_instance || []) {
+      bySolver.set(t.solver, { ...t, detail_kind: "oracle" });
+    }
+    for (const t of board.by_sector_dZ_config || []) {
+      if (!bySolver.has(t.solver)) {
+        bySolver.set(t.solver, {
+          ...t,
+          detail_kind: "sector_dZ",
+          note: t.note || "Sector d_Z config only — not in the full-d oracle list.",
+        });
+      }
+    }
+    return [...bySolver.values()].sort((a, b) => (a.rank || 99) - (b.rank || 99) || a.solver.localeCompare(b.solver));
+  }
+
   function filteredTools() {
     const q = state.search.trim().toLowerCase();
-    const board = boardForBudget();
-    return (board.by_best_config_per_instance || []).filter((t) => {
+    return allToolRows().filter((t) => {
       if (!q) return true;
       return (
         t.solver.toLowerCase().includes(q) ||
@@ -490,11 +579,13 @@
             ? `${escapeHtml(c.best_config.solver)} (${fmtTime(c.best_config.time_s)})`
             : "—";
           const flag = c.disagreements?.length ? `<span class="badge-dispute">disputed</span>` : "";
+          const dlab = distanceLabel(c);
+          const bnote = boundsCaption(c);
           return `<tr data-id="${escapeHtml(c.stem)}" data-kind="code">
             <td>${escapeHtml(c.stem)}${flag}</td>
             <td>${escapeHtml(c.family)}</td>
             <td class="num">${c.n ?? "—"}</td>
-            <td>${escapeHtml(distanceLabel(c))}</td>
+            <td>${escapeHtml(dlab)}${bnote ? ` <span class="muted mono" title="${escapeHtml(bnote)}">*</span>` : ""}</td>
             <td class="num">${c.n_solved_configs}</td>
             <td>${fast}</td>
           </tr>`;
@@ -502,14 +593,16 @@
         .join("");
     } else {
       thead.innerHTML = `<tr>
-        <th>#</th><th>Tool</th><th>Paradigm</th><th class="num">Solved</th><th class="num">Median t</th><th class="num">PAR-2</th>
+        <th>#</th><th>Tool</th><th>Paradigm</th><th class="num">Solved</th><th class="num">Median t</th><th class="num">Σ pen. time (s)</th>
       </tr>`;
       const rows = filteredTools();
       tbody.innerHTML = rows
         .map(
           (t) => `<tr data-id="${escapeHtml(t.solver)}" data-kind="tool">
-          <td>${t.rank}</td>
-          <td>${escapeHtml(t.solver)}${t.is_new_tool ? '<span class="badge-new">new</span>' : ""}</td>
+          <td>${t.rank ?? "—"}</td>
+          <td>${escapeHtml(t.solver)}${t.is_new_tool ? '<span class="badge-new">new</span>' : ""}${
+            t.detail_kind === "sector_dZ" ? '<span class="badge-sector">dZ</span>' : ""
+          }</td>
           <td>${escapeHtml(t.paradigm || "—")}</td>
           <td class="num">${t.solved}/${t.n_codes}</td>
           <td class="num">${fmtTime(t.median_time_s)}</td>
@@ -555,21 +648,32 @@
           ${code.disagreements
             .map(
               (d) =>
-                `<div class="mono">${escapeHtml(d.target)}: ${escapeHtml(JSON.stringify(d.values))}</div>`
+                `<div class="mono">${escapeHtml(d.target)}: ${escapeHtml(JSON.stringify(d.values))}${
+                  d.reason ? ` (${escapeHtml(d.reason)})` : ""
+                }</div>`
             )
             .join("")}
         </div>`
       : "";
 
     const src = code.distance_source ? ` · source ${escapeHtml(code.distance_source)}` : "";
+    const may = code.in_may2026_paper_suite
+      ? `<span class="chip">in May 2026 arXiv suite</span>`
+      : `<span class="chip">extended-draft only</span>`;
+    const boundsNote =
+      code.distance == null && (code.best_lower != null || code.best_upper != null)
+        ? `<p class="detail-sub muted">Bounds below are best across all recorded runs, not the selected eligibility budget.</p>`
+        : "";
 
     $("#detailPanel").innerHTML = `
       <h3 class="detail-title">${escapeHtml(code.stem)}</h3>
       <p class="detail-sub muted">
         ${escapeHtml(code.family)} · n=${code.n ?? "?"} · k=${code.k ?? "?"} · d=${escapeHtml(distanceLabel(code))}${src}
       </p>
+      ${boundsNote}
       <div class="detail-stats">
         <span class="chip">${code.n_solved_configs} joint exact</span>
+        ${may}
         ${code.best_config ? `<span class="chip">fastest ${escapeHtml(code.best_config.solver)} ${fmtTime(code.best_config.time_s)}</span>` : ""}
         ${code.best_lower != null ? `<span class="chip">LB ≥${code.best_lower}</span>` : ""}
         ${code.best_upper != null ? `<span class="chip">UB ≤${code.best_upper}</span>` : ""}
@@ -581,7 +685,7 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Solver</th><th>Strategy</th><th>Target</th><th class="num">Time</th><th>Result</th><th>Kind</th><th>Status</th>
+              <th>Solver</th><th>Strategy</th><th>Target</th><th class="num">Time</th><th>Limit</th><th>Result</th><th>Kind</th><th>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -592,9 +696,10 @@
               <td>${escapeHtml(r.strategy)}</td>
               <td><span class="target-pill">${escapeHtml(r.target || "d")}</span></td>
               <td class="num">${fmtTime(r.time_s)}</td>
+              <td class="num">${r.timeout_budget_s != null ? Math.round(r.timeout_budget_s) + "s" : "—"}</td>
               <td>${escapeHtml(r.result ?? "—")}</td>
               <td>${kindBadge(r.result_kind)}</td>
-              <td>${statusBadge(r.status)}</td>
+              <td>${statusBadge(r.status, r.timing_status)}</td>
             </tr>`
               )
               .join("")}
@@ -605,63 +710,76 @@
 
   function showToolDetail(solver) {
     const board = boardForBudget();
-    const tool = (board.by_best_config_per_instance || []).find((t) => t.solver === solver);
+    const tool =
+      allToolRows().find((t) => t.solver === solver) ||
+      (board.by_best_config_per_instance || []).find((t) => t.solver === solver) ||
+      (board.by_sector_dZ_config || []).find((t) => t.solver === solver);
     if (!tool) return;
     state.selected = { kind: "tool", id: solver };
     const budget = budgetSeconds();
+    const sectorOnly = tool.detail_kind === "sector_dZ" || tool.target === "dZ";
 
     const perCode = state.benchmark.codes
       .map((code) => {
-        if (solver === "tropidist") {
-          const pair = tropidistPairTime(code, budget);
-          const runs = code.runs.filter((r) => r.solver === solver);
+        const runsAll = code.runs.filter((r) => r.solver === solver);
+        if (!runsAll.length) {
           return {
             stem: code.stem,
-            family: code.family,
-            n: code.n,
+            distance: distanceLabel(code),
+            best: null,
+            any: { status: "untested", strategy: "—", target: sectorOnly ? "dZ" : "d", time_s: null },
+            note: "untested",
+          };
+        }
+        if (solver === "tropidist" && !sectorOnly) {
+          const pair = tropidistPairTime(code, budget);
+          return {
+            stem: code.stem,
             distance: distanceLabel(code),
             best: pair != null ? { time_s: pair, strategy: "dX+dZ", status: "ok", target: "d" } : null,
-            any: runs[0] || null,
+            any: runsAll[0] || null,
             note: pair != null ? "sum" : null,
           };
         }
-        const runs = code.runs.filter((r) => r.solver === solver && r.target === "d");
+        const target = sectorOnly ? "dZ" : "d";
+        const runs = runsAll.filter((r) => r.target === target);
         const ok = runs.filter(
           (r) =>
             r.status === "ok" &&
             r.result_kind === "exact" &&
             r.time_s != null &&
+            r.timing_status !== "missing_wall_time" &&
             r.time_s <= budget + 1e-9
         );
         const best = ok.length ? ok.reduce((a, b) => (a.time_s < b.time_s ? a : b)) : null;
-        const any = best || runs[0] || code.runs.find((r) => r.solver === solver) || null;
+        const any = best || runs[0] || runsAll[0] || null;
         return {
           stem: code.stem,
-          family: code.family,
-          n: code.n,
           distance: distanceLabel(code),
           best,
           any,
         };
       })
       .sort((a, b) => {
-        const ao = a.best ? 0 : 1;
-        const bo = b.best ? 0 : 1;
+        const ao = a.best ? 0 : a.any?.status === "untested" ? 2 : 1;
+        const bo = b.best ? 0 : b.any?.status === "untested" ? 2 : 1;
         if (ao !== bo) return ao - bo;
         return (a.best?.time_s ?? 1e18) - (b.best?.time_s ?? 1e18);
       });
 
     const displayName = toolMeta(solver)?.name || solver;
     const note = tool.note ? `<p class="detail-sub muted">${escapeHtml(tool.note)}</p>` : "";
+    const rankLabel = sectorOnly ? `dZ-sector rank #${tool.rank}` : `oracle rank #${tool.rank}`;
     $("#detailPanel").innerHTML = `
       <h3 class="detail-title">${escapeHtml(displayName)}</h3>
-      <p class="detail-sub muted"><span class="mono">${escapeHtml(solver)}</span> · ${escapeHtml(tool.paradigm || "—")} · oracle rank #${tool.rank} · budget ${budget}s</p>
+      <p class="detail-sub muted"><span class="mono">${escapeHtml(solver)}</span> · ${escapeHtml(tool.paradigm || "—")} · ${rankLabel} · eligibility ${budget}s</p>
       ${note}
       ${renderToolLinks(solver)}
       <div class="detail-stats">
         <span class="chip">${tool.solved}/${tool.n_codes} solved</span>
         <span class="chip">median ${fmtTime(tool.median_time_s)}</span>
-        <span class="chip">PAR-2 ${fmtNum(tool.par2, 0)}</span>
+        <span class="chip">Σ pen. time ${fmtNum(tool.par2, 0)}s</span>
+        ${sectorOnly ? `<span class="chip">target dZ</span>` : `<span class="chip">target d</span>`}
       </div>
       <div class="detail-table-wrap">
         <table class="data-table">
@@ -680,7 +798,7 @@
                   <td>${escapeHtml(r?.strategy ?? "—")}${row.note ? ` <span class="muted">(${escapeHtml(row.note)})</span>` : ""}</td>
                   <td><span class="target-pill">${escapeHtml(r?.target ?? "—")}</span></td>
                   <td class="num">${fmtTime(r?.time_s)}</td>
-                  <td>${statusBadge(r?.status)}</td>
+                  <td>${statusBadge(r?.status, r?.timing_status)}</td>
                 </tr>`;
               })
               .join("")}
@@ -693,14 +811,37 @@
     const el = $("#ranProvenance");
     if (!el) return;
     const m = state.benchmark.meta;
+    const pub = m.provenance?.published_paper;
+    const site = m.provenance?.this_site_dataset;
+    const dq = m.data_quality || {};
     const lim = (m.limitations || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
     el.innerHTML = `
       <p>
-        Data parsed from ${escapeHtml(m.source || "paper appendix tables")}.
+        <strong>Published paper snapshot:</strong>
+        ${
+          pub
+            ? `<a href="${escapeHtml(pub.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(pub.id)}</a>
+               (${escapeHtml(pub.snapshot)}; tag <span class="mono">${escapeHtml(pub.artifact_tag)}</span>;
+               commit <span class="mono">${escapeHtml((pub.commit || "").slice(0, 7))}</span>) —
+               ${pub.n_codes} codes, ${pub.n_configs} configs, ${pub.timeout_s}s timeout.`
+            : "arXiv:2606.12445 May 2026 (27 codes / 46 configs)."
+        }
+      </p>
+      <p>
+        <strong>This site’s dataset:</strong>
+        ${escapeHtml(site?.description || m.source || "extended draft tables")}.
+        Currently ${m.n_codes} codes / ${m.n_configs_joint} joint configs
+        (${site?.n_codes_overlapping_may2026_suite ?? "?"} overlap the May suite).
+        Later tools: <span class="mono">${escapeHtml((site?.later_tools || []).join(", ") || "—")}</span>.
         Extracted ${escapeHtml(m.extracted_on || "?")}.
-        Artifact tag <span class="mono">${escapeHtml(m.artifact_tag || "—")}</span>.
-        Primary ranking: single config on full <span class="mono">d</span>; PAR-2 uses 2×budget for unsolved.
-        TropiDist full-<span class="mono">d</span> only when both sectors finish within budget (time = sum).
+        Tag <span class="mono">${escapeHtml(m.artifact_tag || "—")}</span>.
+      </p>
+      <p>
+        Ranking uses single-config full <span class="mono">d</span>; column
+        <span class="mono">Σ penalised time (s)</span> is the PAR-2 <em>sum</em> over codes (2×budget if unsolved).
+        Bounds shown on codes are best across all recorded runs.
+        Timeouts: ${dq.n_timeout ?? "?"} total, of which ${dq.n_timeout_missing_wall_time ?? "?"} lack a wall-time cell;
+        ${dq.n_runs_with_21600s_allotment ?? "?"} runs on ${dq.n_codes_with_any_21600s_run ?? "?"} codes have a 21600s allotment.
         Harness:
         <a href="${escapeHtml(m.harness || "https://github.com/guluchen/QDistSAT")}" target="_blank" rel="noopener noreferrer">QDistSAT</a>.
       </p>

@@ -61,8 +61,8 @@
         <div class="ran-section-head">
           <h2 class="section-heading" style="margin: 0;">Tool leaderboard</h2>
           <p class="muted ran-section-note">
-            Default: one configuration on full distance <span class="mono">d</span>, ranked by exact solves then PAR-2
-            (unsolved / overtime = 2×budget). Oracle view picks the best config per solver per instance — not a measured portfolio.
+            Default: one configuration on full distance <span class="mono">d</span>, ranked by exact solves then
+            Σ&nbsp;penalised time (unsolved / overtime = 2×budget). Oracle view picks the best config per solver per instance — not a measured portfolio.
           </p>
         </div>
 
@@ -73,10 +73,10 @@
             <button type="button" class="seg-btn" data-lb-mode="sector">d<sub>Z</sub> sector</button>
           </div>
           <label class="control-field">
-            <span class="control-label">Budget</span>
+            <span class="control-label">Eligibility budget</span>
             <select id="lbBudget" class="input-field">
               <option value="7200">2h (7200s)</option>
-              <option value="21600">6h (21600s)</option>
+              <option value="21600">6h rescoring (21600s)</option>
             </select>
           </label>
           <label class="control-field">
@@ -91,6 +91,7 @@
           </label>
         </div>
         <p class="muted ran-section-note" id="lbViewNote" style="margin-top: -0.35rem;"></p>
+        <p class="muted ran-section-note budget-qualify" id="lbBudgetNote" hidden></p>
 
         <div class="panel table-panel">
           <div class="table-scroll">
@@ -102,7 +103,7 @@
                   <th>Paradigm</th>
                   <th class="num">Solved</th>
                   <th class="num">Median t</th>
-                  <th class="num">PAR-2</th>
+                  <th class="num" title="Sum over codes of solve time, or 2×budget if unsolved">Σ penalised time (s)</th>
                   <th>Coverage</th>
                 </tr>
               </thead>
@@ -114,9 +115,9 @@
         <div class="panel chart-panel">
           <div class="chart-head">
             <h3 class="mono chart-title" id="cactusTitle">Solved-count cactus (top configs, full d)</h3>
-            <p class="muted chart-note">Cumulative exact solves vs wall-clock time (log scale), within selected budget.</p>
+            <p class="muted chart-note">Same filtered selection as the table (top 6). Cumulative exact solves vs wall-clock time (log scale).</p>
           </div>
-          <canvas id="cactusChart" width="960" height="320" aria-label="Cactus plot of solved instances"></canvas>
+          <canvas id="cactusChart" width="960" height="360" aria-label="Cactus plot of solved instances"></canvas>
         </div>
       </section>
 
@@ -124,7 +125,9 @@
         <div class="ran-section-head">
           <h2 class="section-heading" style="margin: 0;">Unresolved distances</h2>
           <p class="muted ran-section-note">
-            Codes without a settled full-<span class="mono">d</span> value in this suite, or with conflicting sector / joint reports.
+            Codes without a settled full-<span class="mono">d</span> value in this suite.
+            Shown intervals are best bounds across all recorded runs (not the selected eligibility budget).
+            Sector values with <span class="mono">d<sub>Z</sub> ≥ d</span> are compatible and are not marked disputed.
           </p>
         </div>
         <div class="challenge-grid" id="challengeGrid"></div>

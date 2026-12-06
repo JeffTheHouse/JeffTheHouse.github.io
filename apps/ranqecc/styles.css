@@ -324,6 +324,29 @@ h1.ran-title.display-title {
   background: rgba(239, 68, 68, 0.12);
 }
 
+.status-missing {
+  margin-left: 0.25rem;
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.4);
+  background: rgba(251, 146, 60, 0.1);
+}
+
+.badge-sector {
+  margin-left: 0.35rem;
+  font-size: 0.65rem;
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  background: rgba(96, 165, 250, 0.12);
+  border-radius: 999px;
+  padding: 0.05rem 0.35rem;
+}
+
+.budget-qualify {
+  border-left: 2px solid rgba(251, 191, 36, 0.55);
+  padding-left: 0.65rem;
+  color: #fde68a !important;
+}
+
 .kind-pill,
 .target-pill {
   display: inline-block;

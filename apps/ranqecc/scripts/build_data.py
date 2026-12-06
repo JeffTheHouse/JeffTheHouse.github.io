@@ -13,7 +13,39 @@ from datetime import date
 from pathlib import Path
 
 TIMEOUT_DEFAULT = 7200.0
-BUDGETS = [7200.0, 21600.0]  # 2h primary paper protocol; 6h extended
+BUDGETS = [7200.0, 21600.0]  # 2h primary paper protocol; 6h eligibility rescoring
+
+# Published arXiv:2606.12445 May~2026 snapshot (tag paper-arxiv-2606.12445-may2026).
+# Stems use the appendix naming of that snapshot (? → _unknown in table filenames).
+MAY2026_PAPER_STEMS = {
+    "LP_34_20_2",
+    "LP_136_32_4",
+    "LP_238_44_6",
+    "LP_340_56_8",
+    "LP_442_68_10",
+    "LP_544_80_12",
+    "LP_714_100_unknown",
+    "LP_1768_224_unknown",
+    "BB_108_8_10",
+    "BB_144_12_12",
+    "BB_144_14_14",
+    "BB_288_12_unknown",
+    "BB_360_12_unknown",
+    "BB_72_12_6",
+    "BB_90_8_10",
+    "GB_144_12_8",
+    "GB_144_12_12",
+    "TN_200_10_10",
+    "TN_250_10_15",
+    "TN_36_8_3",
+    "TN_54_11_4",
+    "TN_72_14_4",
+    "TN_108_2_12",
+    "TN_144_2_13",
+    "TN_360_4_unknown",
+    "TN_36_8_4",
+    "TN_72_8_8",
+}
 
 NEW_TOOLS = {
     "distqldpc-cc",
@@ -71,22 +103,35 @@ PARADIGM_BY_SOLVER = {
 
 COLOR_RE = re.compile(r"\\textcolor\{[a-zA-Z]+\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}")
 TEXTT_RE = re.compile(r"\\texttt\{([^{}]+)\}")
-CAPTION_RE = re.compile(
-    r"\\caption\{(?P<body>.*?)\}\\s*\\\\?\\s*\\label\{tab:bench-(?P<label>[^}]+)\}",
-    re.S,
-)
-CAPTION_ALT_RE = re.compile(
-    r"\\caption\{(?P<body>.*?)\}\\s*\\label\{tab:bench-(?P<label>[^}]+)\}",
-    re.S,
-)
-N_RE = re.compile(r"\$n=(\d+)\$")
-SCAN_RE = re.compile(r"scan\s+\$d\s*\\leq\s*(\d+)\$")
+N_RE = re.compile(r"(?:\$)?n=(\d+)(?:\$)?")
+SCAN_RE = re.compile(r"scan\s+(?:\$)?d\s*(?:\\leq|<=)\s*(\d+)(?:\$)?")
 TIMEOUT_RE = re.compile(r"timeout\s+(\d+)")
 STEM_IN_CAPTION_RE = re.compile(r"\\texttt\{([^}]+)\}")
 MULTICOL_RE = re.compile(r"\\multicolumn")
 FASTEST_RE = re.compile(r"Fastest:\s*(.+?)\s+in\s+([0-9.]+)s", re.I)
 COMPLETED_RE = re.compile(r"Completed:\s*(\d+)/(\d+)", re.I)
 TIMEOUT_MSG_RE = re.compile(r"timed out after\s+([0-9.]+)\s*s", re.I)
+LABEL_RE = re.compile(r"\\label\{tab:bench-([^}]+)\}")
+
+
+def extract_braced(text: str, command: str):
+    """Extract the balanced {...} argument of \\command{...}, handling nesting."""
+    token = "\\" + command + "{"
+    start = text.find(token)
+    if start < 0:
+        return None
+    i = start + len(token)
+    depth = 1
+    while i < len(text) and depth:
+        ch = text[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        i += 1
+    if depth != 0:
+        return None
+    return text[start + len(token) : i - 1]
 
 
 def strip_tex(s: str) -> str:
@@ -175,27 +220,42 @@ def infer_target(solver: str, strategy: str) -> str:
 
 
 def normalize_status(raw_status: str, time_s, caption_timeout: float):
+    """Return status, detail, timeout_budget_s, inferred_limit_from_detail."""
     text = strip_tex(raw_status or "").strip().lower()
     detail = None
     budget = caption_timeout
+    inferred_limit = None
 
     m = TIMEOUT_MSG_RE.search(text)
     if m:
-        budget = float(m.group(1))
+        inferred_limit = float(m.group(1))
+        budget = inferred_limit
         detail = text
-        return "timeout", detail, budget
+        return "timeout", detail, budget, inferred_limit
 
     if text in {"ok", "timeout", "error", "fail", "unknown", "skipped"}:
         status = "fail" if text == "fail" else text
-        return status, detail, budget
+        return status, detail, budget, inferred_limit
 
     if "timeout" in text or "timed out" in text:
-        return "timeout", text or None, budget
+        return "timeout", text or None, budget, inferred_limit
     if "error" in text or "fail" in text:
-        return "error", text or None, budget
+        return "error", text or None, budget, inferred_limit
     if not text:
-        return "unknown", None, budget
-    return "unknown", text, budget
+        return "unknown", None, budget, inferred_limit
+    return "unknown", text, budget, inferred_limit
+
+
+def classify_timing(time_s, status: str, inferred_limit):
+    """recorded wall-clock vs missing cell vs limit inferred only from status text."""
+    if time_s is not None:
+        return "recorded", time_s
+    if status == "timeout" and inferred_limit is not None:
+        # Time cell was blank ("-"); status text states the allotted limit.
+        return "missing_wall_time", None
+    if time_s is None:
+        return "missing_wall_time", None
+    return "recorded", time_s
 
 
 def stem_meta(stem: str, caption_body: str):
@@ -244,17 +304,20 @@ def stem_meta(stem: str, caption_body: str):
 
 def parse_table(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
-    m = CAPTION_RE.search(text) or CAPTION_ALT_RE.search(text)
-    if not m:
-        caption_body = ""
-        label = path.stem
-    else:
-        caption_body = m.group("body")
-        label = m.group("label")
+    caption_body = extract_braced(text, "caption") or ""
+    lm = LABEL_RE.search(text)
+    label = lm.group(1) if lm else path.stem
 
     stem = path.stem
-    meta = stem_meta(stem, caption_body)
+    # Prefer timeout from stripped caption so nested \\textcolor braces do not hide it.
+    meta = stem_meta(stem, strip_tex(caption_body) if caption_body else caption_body)
+    # Also try raw caption for $n$ / scan patterns that strip_tex may alter
+    if meta["timeout_s"] == TIMEOUT_DEFAULT and caption_body:
+        mto = TIMEOUT_RE.search(caption_body.replace(r"\,", " "))
+        if mto:
+            meta["timeout_s"] = float(mto.group(1))
     meta["label"] = label
+    meta["in_may2026_paper_suite"] = stem in MAY2026_PAPER_STEMS
 
     runs = []
     fastest = None
@@ -297,11 +360,21 @@ def parse_table(path: Path) -> dict:
         vars_n = parse_optional_number(cells[3])
         clauses = parse_optional_number(cells[4])
         result = parse_result(cells[5])
-        status, status_detail, run_budget = normalize_status(cells[6], time_s, meta["timeout_s"])
+        status, status_detail, run_budget, inferred_limit = normalize_status(
+            cells[6], time_s, meta["timeout_s"]
+        )
+        timing_status, time_s = classify_timing(time_s, status, inferred_limit)
+        # If recorded wall time is clearly a long-timeout stop (~6h) but caption
+        # defaulted to 2h, promote the run budget.
+        if (
+            time_s is not None
+            and time_s >= 21000
+            and run_budget < 21000
+            and status == "timeout"
+        ):
+            run_budget = 21600.0
         target = infer_target(solver, strategy)
 
-        # If wall time exceeds the stated run budget but marked OK, keep OK but
-        # record eligibility separately via budgets in leaderboard.
         runs.append(
             {
                 "solver": solver,
@@ -309,6 +382,7 @@ def parse_table(path: Path) -> dict:
                 "config": f"{solver}::{strategy}",
                 "target": target,
                 "time_s": time_s,
+                "timing_status": timing_status,
                 "vars": vars_n,
                 "clauses": clauses,
                 "result": result["raw"],
@@ -320,6 +394,7 @@ def parse_table(path: Path) -> dict:
                 "status_detail": status_detail,
                 "timeout_budget_s": run_budget,
                 "is_new_tool": is_new or solver in NEW_TOOLS,
+                "is_later_addition": is_new or solver in NEW_TOOLS,
                 "paradigm": PARADIGM_BY_SOLVER.get(solver, "Other"),
             }
         )
@@ -418,7 +493,8 @@ def finalize_code(meta, runs, completed, fastest):
     if sector_upper is not None:
         best_upper = sector_upper if best_upper is None else min(best_upper, sector_upper)
 
-    # Disagreements within the same target
+    # Disagreements: conflicting exacts on the *same* target, or impossible
+    # sector/joint relations. Note d = min(dX, dZ), so dZ > d or dX > d is fine.
     disagreements = []
     by_target_vals = defaultdict(lambda: defaultdict(set))
     for r in runs:
@@ -430,31 +506,31 @@ def finalize_code(meta, runs, completed, fastest):
                 {
                     "target": target,
                     "values": {str(k): sorted(v) for k, v in sorted(valmap.items())},
+                    "reason": "conflicting_exact_values_same_target",
                 }
             )
 
-    # Also flag sector exact vs joint exact mismatch for same code
     if distance is not None and exact_dz:
         for v in exact_dz:
-            if v != distance:
+            if v < distance:
                 disagreements.append(
                     {
                         "target": "d_vs_dZ",
                         "values": {"d": [str(distance)], "dZ": [str(v)]},
+                        "reason": "impossible_sector_below_joint_d",
                     }
                 )
                 break
     if distance is not None and exact_dx:
         for v in exact_dx:
-            if v != distance:
-                # dX >= d always expected; only flag if dX < d (impossible) or informational
-                if v < distance:
-                    disagreements.append(
-                        {
-                            "target": "d_vs_dX",
-                            "values": {"d": [str(distance)], "dX": [str(v)]},
-                        }
-                    )
+            if v < distance:
+                disagreements.append(
+                    {
+                        "target": "d_vs_dX",
+                        "values": {"d": [str(distance)], "dX": [str(v)]},
+                        "reason": "impossible_sector_below_joint_d",
+                    }
+                )
                 break
 
     ok_joint = [
@@ -481,6 +557,8 @@ def finalize_code(meta, runs, completed, fastest):
         "best_upper_joint": best_upper_d,
         "sector_lower": sector_lower,
         "sector_upper": sector_upper,
+        "bounds_scope": "best_across_all_recorded_runs",
+        "bounds_note": "Best lower/upper over every recorded run for this code, independent of the selected leaderboard budget.",
         "exact_d_values": exact_d,
         "exact_dX_values": exact_dx,
         "exact_dZ_values": exact_dz,
@@ -780,10 +858,11 @@ def build_leaderboard(codes: list[dict], budget: float) -> dict:
         "by_best_config_per_instance": rank_rows(solver_rows),
         "by_sector_dZ_config": rank_rows(sector_rows),
         "ranking_notes": {
-            "by_config": "Single executable configuration; target=d only; time <= budget.",
+            "by_config": "Single executable configuration; target=d only; recorded time_s <= budget.",
             "by_best_config_per_instance": "Oracle over a solver's joint-d strategies per instance; not one measured portfolio.",
             "by_sector_dZ_config": "Sector distance d_Z only; not full d.",
             "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum.",
+            "par2": "Column values are Σ penalised time (s): sum over codes of solve time or 2×budget.",
         },
     }
 
@@ -859,14 +938,78 @@ def main():
     paradigms = sorted({r["paradigm"] for c in codes for r in c["runs"]})
     n_disagree = sum(1 for c in codes if c["disagreements"])
 
+    all_runs = [r for c in codes for r in c["runs"]]
+    n_timeout = sum(1 for r in all_runs if r["status"] == "timeout")
+    n_timeout_missing_time = sum(
+        1 for r in all_runs if r["status"] == "timeout" and r.get("timing_status") == "missing_wall_time"
+    )
+    n_budget_6h = sum(1 for r in all_runs if (r.get("timeout_budget_s") or 0) >= 21000)
+    n_codes_6h = sum(
+        1
+        for c in codes
+        if any((r.get("timeout_budget_s") or 0) >= 21000 for r in c["runs"])
+    )
+    n_later_tool_runs = sum(1 for r in all_runs if r.get("is_later_addition"))
+    n_may_codes = sum(1 for c in codes if c.get("in_may2026_paper_suite"))
+
+    for bkey, board in boards.items():
+        board["par2_definition"] = (
+            "Sum over codes of (solve time if eligible else 2×budget). Displayed values are totals, not means."
+        )
+        board["budget_interpretation"] = (
+            "Eligibility rescoring of recorded wall times against this threshold. "
+            "Not a claim that every configuration was allotted this limit."
+            if bkey == "21600"
+            else "Primary protocol used in arXiv:2606.12445 (2 hours per configuration)."
+        )
+        if bkey == "21600":
+            board["six_hour_qualification"] = {
+                "uniform_experiment": False,
+                "n_runs_with_21600s_allotment": n_budget_6h,
+                "n_codes_with_any_21600s_run": n_codes_6h,
+                "note": (
+                    "The 6h leaderboard re-scores existing table rows whose recorded time_s is ≤21600s. "
+                    "Only rows whose caption or status text indicates a 21600s allotment actually received "
+                    "six hours; most suite rows were run under a 7200s limit."
+                ),
+            }
+
     benchmark = {
         "meta": {
             "name": "RanQECC",
             "title": "Exact QLDPC Distance Benchmark",
-            "source": "Paper appendix longtables (arXiv-style 2606.12445 / May 2026 snapshot + purple new-tool rows)",
             "extracted_on": date.today().isoformat(),
             "harness": "https://github.com/guluchen/QDistSAT",
-            "artifact_tag": "paper-arxiv-2606.12445-may2026",
+            "provenance": {
+                "published_paper": {
+                    "id": "arXiv:2606.12445",
+                    "title": "SAT, MaxSAT, and SMT for QLDPC Distance Computation: A Large-Scale Empirical Study",
+                    "snapshot": "May 2026 evaluation",
+                    "artifact_tag": "paper-arxiv-2606.12445-may2026",
+                    "commit": "9fb224b0fa372161fb3933034016bc8dc423a5ab",
+                    "n_codes": 27,
+                    "n_configs": 46,
+                    "timeout_s": 7200,
+                    "url": "https://arxiv.org/abs/2606.12445",
+                },
+                "this_site_dataset": {
+                    "description": (
+                        "Extended working-draft appendix longtables under paper/2606.12445/tables "
+                        "(80 codes), including later purple-row tools not in the May 2026 arXiv snapshot."
+                    ),
+                    "n_codes": len(codes),
+                    "n_codes_overlapping_may2026_suite": n_may_codes,
+                    "later_tools": sorted(NEW_TOOLS),
+                    "n_later_tool_runs": n_later_tool_runs,
+                    "tables_glob": str(args.tables),
+                    "not_the_arxiv_may2026_snapshot": True,
+                },
+            },
+            "source": (
+                "Extended draft appendix tables (80 codes) derived from the arXiv:2606.12445 line of work; "
+                "not identical to the published May 2026 27-code / 46-config snapshot."
+            ),
+            "artifact_tag": "extended-draft-tables-not-may2026-arxiv-snapshot",
             "n_codes": len(codes),
             "n_configs_joint": len(primary["by_config"]),
             "n_solvers": len(primary["by_best_config_per_instance"]),
@@ -876,15 +1019,34 @@ def main():
             "families": families,
             "paradigms": paradigms,
             "n_codes_with_disagreements": n_disagree,
+            "bounds_scope": "best_across_all_recorded_runs",
+            "data_quality": {
+                "n_runs": len(all_runs),
+                "n_timeout": n_timeout,
+                "n_timeout_missing_wall_time": n_timeout_missing_time,
+                "n_runs_with_21600s_allotment": n_budget_6h,
+                "n_codes_with_any_21600s_run": n_codes_6h,
+                "timing_status_values": ["recorded", "missing_wall_time"],
+                "untested_note": (
+                    "A configuration with no row on a code is untested for that code; "
+                    "it is distinct from timeout and from missing wall-time cells."
+                ),
+            },
             "ranking": {
                 "primary_view": "by_config",
                 "primary_target": "d",
-                "eligibility": "status=ok, result_kind=exact, target=d, time_s <= budget",
-                "par2": "unsolved / overtime count as 2×budget",
+                "eligibility": "status=ok, result_kind=exact, target=d, recorded time_s <= budget",
+                "par2": "Σ over codes of (solve time if eligible else 2×budget); displayed totals are sums, not means",
                 "tropidist_full_d": "min(dX,dZ) with t=tX+tZ; both within budget",
+                "budget_21600": "Eligibility rescoring only — not a uniform six-hour experiment",
             },
             "limitations": [
-                "Appendix tables are the data source; not a fresh re-run dump with full command logs.",
+                "This site parses extended draft appendix tables (80 codes), not the published May 2026 27-code arXiv snapshot alone.",
+                "Purple-row tools (distqldpc-cc, distqldpc-maxsat, qubitserf, tropidist) are later additions relative to that snapshot.",
+                "The 6h leaderboard rescores recorded times; only a subset of rows were allotted 21600s.",
+                "Some timeout rows have blank time cells (timing_status=missing_wall_time); status text may still state the limit.",
+                "Displayed distance bounds are best-across-all-recorded-runs, not budget-specific.",
+                "Appendix tables are not a fresh re-run dump with full command logs.",
                 "Hardware / thread counts are not recorded in the appendix cells.",
                 "Matrix files and witness certificates are not bundled in this static site yet.",
             ],

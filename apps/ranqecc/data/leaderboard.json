@@ -1466,11 +1466,14 @@
         }
       ],
       "ranking_notes": {
-        "by_config": "Single executable configuration; target=d only; time <= budget.",
+        "by_config": "Single executable configuration; target=d only; recorded time_s <= budget.",
         "by_best_config_per_instance": "Oracle over a solver's joint-d strategies per instance; not one measured portfolio.",
         "by_sector_dZ_config": "Sector distance d_Z only; not full d.",
-        "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum."
-      }
+        "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum.",
+        "par2": "Column values are \u03a3 penalised time (s): sum over codes of solve time or 2\u00d7budget."
+      },
+      "par2_definition": "Sum over codes of (solve time if eligible else 2\u00d7budget). Displayed values are totals, not means.",
+      "budget_interpretation": "Primary protocol used in arXiv:2606.12445 (2 hours per configuration)."
     },
     "21600": {
       "budget_s": 21600.0,
@@ -2937,10 +2940,19 @@
         }
       ],
       "ranking_notes": {
-        "by_config": "Single executable configuration; target=d only; time <= budget.",
+        "by_config": "Single executable configuration; target=d only; recorded time_s <= budget.",
         "by_best_config_per_instance": "Oracle over a solver's joint-d strategies per instance; not one measured portfolio.",
         "by_sector_dZ_config": "Sector distance d_Z only; not full d.",
-        "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum."
+        "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum.",
+        "par2": "Column values are \u03a3 penalised time (s): sum over codes of solve time or 2\u00d7budget."
+      },
+      "par2_definition": "Sum over codes of (solve time if eligible else 2\u00d7budget). Displayed values are totals, not means.",
+      "budget_interpretation": "Eligibility rescoring of recorded wall times against this threshold. Not a claim that every configuration was allotted this limit.",
+      "six_hour_qualification": {
+        "uniform_experiment": false,
+        "n_runs_with_21600s_allotment": 1385,
+        "n_codes_with_any_21600s_run": 30,
+        "note": "The 6h leaderboard re-scores existing table rows whose recorded time_s is \u226421600s. Only rows whose caption or status text indicates a 21600s allotment actually received six hours; most suite rows were run under a 7200s limit."
       }
     }
   },
@@ -4408,9 +4420,12 @@
     }
   ],
   "ranking_notes": {
-    "by_config": "Single executable configuration; target=d only; time <= budget.",
+    "by_config": "Single executable configuration; target=d only; recorded time_s <= budget.",
     "by_best_config_per_instance": "Oracle over a solver's joint-d strategies per instance; not one measured portfolio.",
     "by_sector_dZ_config": "Sector distance d_Z only; not full d.",
-    "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum."
-  }
+    "tropidist": "Full d counted only when both dX and dZ succeed within budget; time = sum.",
+    "par2": "Column values are \u03a3 penalised time (s): sum over codes of solve time or 2\u00d7budget."
+  },
+  "par2_definition": "Sum over codes of (solve time if eligible else 2\u00d7budget). Displayed values are totals, not means.",
+  "budget_interpretation": "Primary protocol used in arXiv:2606.12445 (2 hours per configuration)."
 }
