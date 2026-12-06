@@ -2,7 +2,7 @@
   "meta": {
     "name": "RanQECC",
     "title": "Exact QLDPC Distance Benchmark",
-    "release_id": "20261206r3",
+    "release_id": "20261206r4",
     "extracted_on": "2026-12-06",
     "harness": "https://github.com/guluchen/QDistSAT",
     "provenance": {
@@ -19,7 +19,7 @@
       },
       "this_site_dataset": {
         "description": "Extended draft appendix longtables (80 codes), including later purple-row tools not in the May 2026 arXiv snapshot. Bundled as a public immutable snapshot under apps/ranqecc/data/source/.",
-        "release_id": "20261206r3",
+        "release_id": "20261206r4",
         "n_codes": 80,
         "n_codes_overlapping_may2026_suite": 27,
         "later_tools": [
@@ -39,7 +39,7 @@
       }
     },
     "source": "Extended draft appendix tables (80 codes) derived from the arXiv:2606.12445 line of work; not identical to the published May 2026 27-code / 46-config snapshot. Source tables are published under apps/ranqecc/data/source/ with content/archive SHA-256.",
-    "artifact_tag": "20261206r3",
+    "artifact_tag": "20261206r4",
     "n_codes": 80,
     "n_configs_joint": 45,
     "n_solvers": 32,

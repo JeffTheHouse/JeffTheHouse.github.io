@@ -2,7 +2,7 @@
   "use strict";
 
   // Keep in sync with index.html asset query, RELEASE, and data/version.json.
-  const RELEASE = "20261206r3";
+  const RELEASE = "20261206r4";
   const asset = (path) => `${path}?v=${encodeURIComponent(RELEASE)}`;
 
   const state = {
@@ -777,6 +777,11 @@
     const preferStrategy = opts.strategy || tool.strategy || null;
     const fromMode = opts.fromMode || tool.detail_kind || "oracle";
     const sectorView = viewTarget === "dZ" || fromMode === "sector" || tool.detail_kind === "sector_dZ";
+    const configView = fromMode === "config" || tool.detail_kind === "config";
+    const oracleView = !sectorView && !configView;
+    // Config and sector drilldowns are locked to one executable configuration.
+    // Only the oracle view may choose across strategies.
+    const lockStrategy = !oracleView && !!preferStrategy;
     state.selected = {
       kind: "tool",
       id: solver,
@@ -796,15 +801,15 @@
             best: null,
             any: {
               status: "untested",
-              strategy: "—",
+              strategy: lockStrategy ? preferStrategy : "—",
               target: sectorView ? "dZ" : "d",
               time_s: null,
             },
             note: "untested",
           };
         }
-        // Full-d oracle for TropiDist only when not opened from the sector board.
-        if (solver === "tropidist" && !sectorView && viewTarget === "d") {
+        // Full-d oracle for TropiDist only when not opened from the sector/config board.
+        if (solver === "tropidist" && oracleView && viewTarget === "d") {
           const pair = tropidistPairTime(code, budget);
           return {
             stem: code.stem,
@@ -816,9 +821,22 @@
         }
         const target = sectorView ? "dZ" : viewTarget || "d";
         let runs = runsAll.filter((r) => r.target === target);
-        if (preferStrategy && sectorView) {
-          const narrowed = runs.filter((r) => r.strategy === preferStrategy);
-          if (narrowed.length) runs = narrowed;
+        if (lockStrategy) {
+          runs = runs.filter((r) => r.strategy === preferStrategy);
+        }
+        if (!runs.length) {
+          return {
+            stem: code.stem,
+            distance: distanceLabel(code),
+            best: null,
+            any: {
+              status: "untested",
+              strategy: lockStrategy ? preferStrategy : "—",
+              target,
+              time_s: null,
+            },
+            note: "untested",
+          };
         }
         const ok = runs.filter(
           (r) =>
@@ -829,7 +847,7 @@
             r.time_s <= budget + 1e-9
         );
         const best = ok.length ? ok.reduce((a, b) => (a.time_s < b.time_s ? a : b)) : null;
-        const any = best || runs[0] || runsAll[0] || null;
+        const any = best || runs[0] || null;
         return {
           stem: code.stem,
           distance: distanceLabel(code),
@@ -849,18 +867,20 @@
     if (tool.note) noteBits.push(tool.note);
     if (sectorView) {
       noteBits.push("Detail view locked to sector target d_Z from the selected leaderboard row.");
+    } else if (configView && lockStrategy) {
+      noteBits.push(`Detail view locked to configuration ${solver}/${preferStrategy}.`);
     }
     const note = noteBits.length
       ? `<p class="detail-sub muted">${escapeHtml(noteBits.join(" "))}</p>`
       : "";
     const rankLabel = sectorView
       ? `dZ-sector rank #${tool.rank}`
-      : fromMode === "config"
+      : configView
         ? `config rank #${tool.rank}`
         : `oracle rank #${tool.rank}`;
     $("#detailPanel").innerHTML = `
       <h3 class="detail-title">${escapeHtml(displayName)}</h3>
-      <p class="detail-sub muted"><span class="mono">${escapeHtml(solver)}</span> · ${escapeHtml(tool.paradigm || "—")} · ${rankLabel} · eligibility ${budget}s · target ${escapeHtml(viewTarget)}${preferStrategy && sectorView ? ` · strategy ${escapeHtml(preferStrategy)}` : ""}</p>
+      <p class="detail-sub muted"><span class="mono">${escapeHtml(solver)}</span> · ${escapeHtml(tool.paradigm || "—")} · ${rankLabel} · eligibility ${budget}s · target ${escapeHtml(viewTarget)}${lockStrategy ? ` · strategy ${escapeHtml(preferStrategy)}` : ""}</p>
       ${note}
       ${renderToolLinks(solver)}
       <div class="detail-stats">
