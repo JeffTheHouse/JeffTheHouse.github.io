@@ -7,7 +7,7 @@ Exact QLDPC distance benchmark & leaderboard for JeffTheHouse GitHub Pages.
 - App: https://jeffthehouse.github.io/apps/ranqecc/
 - Blue Pill card: https://jeffthehouse.github.io/blue.html
 - Red Pill card: https://jeffthehouse.github.io/red.html
-- Extended tables archive: https://jeffthehouse.github.io/apps/ranqecc/data/source/ranqecc-extended-tables-20261206r3.zip
+- Extended tables archive: https://jeffthehouse.github.io/apps/ranqecc/data/source/ranqecc-extended-tables-20261208r1.zip
 - Source MANIFEST: https://jeffthehouse.github.io/apps/ranqecc/data/source/MANIFEST.json
 
 ## Releases / cache busting

@@ -1,13 +1,13 @@
 {
-  "release_id": "20261206r3",
+  "release_id": "20261208r1",
   "dataset_name": "ranqecc-extended-appendix-tables",
   "n_table_files": 80,
-  "content_sha256": "47da920533d250080fd2264bea42ff8ca651080c2dddd0e73fdb020398d0bbf5",
-  "archive": "ranqecc-extended-tables-20261206r3.zip",
-  "archive_sha256": "734e4a891ed2c267cff2467a16df28eee2a883a2481851f82e258e5b83acdd44",
-  "archive_url_path": "apps/ranqecc/data/source/ranqecc-extended-tables-20261206r3.zip",
+  "content_sha256": "4eb89c3b863500b53ff6c2d0550a4ab3674cfb9b7c3a8d2a890548027c7d331f",
+  "archive": "ranqecc-extended-tables-20261208r1.zip",
+  "archive_sha256": "8126002aa4dfb9f7ab94d54dba19e3e91480618b94caad31822f1c47065e2cde",
+  "archive_url_path": "apps/ranqecc/data/source/ranqecc-extended-tables-20261208r1.zip",
   "tables_path": "apps/ranqecc/data/source/tables",
-  "description": "Immutable snapshot of the 80-code extended draft appendix longtables used by RanQECC.",
-  "created_on": "2026-12-06",
-  "note": "Public, downloadable source for the extended dataset. Distinct from arXiv:2606.12445 May 2026 (27 codes)."
+  "description": "Immutable snapshot of the 80-code appendix longtables used by RanQECC (includes refreshed dist-m4ri 0.16.1 cd-m4ri-cc rows).",
+  "created_on": "2026-12-08",
+  "note": "Synced from paper/overleaf-2606.12445/tables. Timeout policy: runs that do not finish within the recorded per-configuration budget are timeouts."
 }

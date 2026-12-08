@@ -1385,6 +1385,22 @@
       ],
       "by_sector_dZ_config": [
         {
+          "id": "cd-m4ri-cc::dist_m4ri_CC",
+          "kind": "config",
+          "solver": "cd-m4ri-cc",
+          "strategy": "dist_m4ri_CC",
+          "target": "dZ",
+          "paradigm": "Connected Cluster",
+          "is_new_tool": true,
+          "solved": 61,
+          "n_codes": 80,
+          "solved_frac": 0.7625,
+          "median_time_s": 0.243,
+          "geomean_time_s": 0.9917105274877249,
+          "par2": 276673.7469999999,
+          "rank": 1
+        },
+        {
           "id": "tropidist::dZ",
           "kind": "config",
           "solver": "tropidist",
@@ -1398,22 +1414,6 @@
           "median_time_s": 2.598,
           "geomean_time_s": 7.945981414090858,
           "par2": 339371.19800000003,
-          "rank": 1
-        },
-        {
-          "id": "cd-m4ri-cc::dist_m4ri_CC",
-          "kind": "config",
-          "solver": "cd-m4ri-cc",
-          "strategy": "dist_m4ri_CC",
-          "target": "dZ",
-          "paradigm": "Connected Cluster",
-          "is_new_tool": false,
-          "solved": 54,
-          "n_codes": 80,
-          "solved_frac": 0.675,
-          "median_time_s": 15.5225,
-          "geomean_time_s": 4.640116265823702,
-          "par2": 380900.9549999999,
           "rank": 2
         },
         {
@@ -2859,6 +2859,22 @@
       ],
       "by_sector_dZ_config": [
         {
+          "id": "cd-m4ri-cc::dist_m4ri_CC",
+          "kind": "config",
+          "solver": "cd-m4ri-cc",
+          "strategy": "dist_m4ri_CC",
+          "target": "dZ",
+          "paradigm": "Connected Cluster",
+          "is_new_tool": true,
+          "solved": 61,
+          "n_codes": 80,
+          "solved_frac": 0.7625,
+          "median_time_s": 0.243,
+          "geomean_time_s": 0.9917105274877249,
+          "par2": 823873.7469999999,
+          "rank": 1
+        },
+        {
           "id": "tropidist::dZ",
           "kind": "config",
           "solver": "tropidist",
@@ -2872,22 +2888,6 @@
           "median_time_s": 2.6395,
           "geomean_time_s": 9.082180902503215,
           "par2": 977047.6480000002,
-          "rank": 1
-        },
-        {
-          "id": "cd-m4ri-cc::dist_m4ri_CC",
-          "kind": "config",
-          "solver": "cd-m4ri-cc",
-          "strategy": "dist_m4ri_CC",
-          "target": "dZ",
-          "paradigm": "Connected Cluster",
-          "is_new_tool": false,
-          "solved": 54,
-          "n_codes": 80,
-          "solved_frac": 0.675,
-          "median_time_s": 15.5225,
-          "geomean_time_s": 4.640116265823702,
-          "par2": 1129700.9549999998,
           "rank": 2
         },
         {
@@ -4339,6 +4339,22 @@
   ],
   "by_sector_dZ_config": [
     {
+      "id": "cd-m4ri-cc::dist_m4ri_CC",
+      "kind": "config",
+      "solver": "cd-m4ri-cc",
+      "strategy": "dist_m4ri_CC",
+      "target": "dZ",
+      "paradigm": "Connected Cluster",
+      "is_new_tool": true,
+      "solved": 61,
+      "n_codes": 80,
+      "solved_frac": 0.7625,
+      "median_time_s": 0.243,
+      "geomean_time_s": 0.9917105274877249,
+      "par2": 276673.7469999999,
+      "rank": 1
+    },
+    {
       "id": "tropidist::dZ",
       "kind": "config",
       "solver": "tropidist",
@@ -4352,22 +4368,6 @@
       "median_time_s": 2.598,
       "geomean_time_s": 7.945981414090858,
       "par2": 339371.19800000003,
-      "rank": 1
-    },
-    {
-      "id": "cd-m4ri-cc::dist_m4ri_CC",
-      "kind": "config",
-      "solver": "cd-m4ri-cc",
-      "strategy": "dist_m4ri_CC",
-      "target": "dZ",
-      "paradigm": "Connected Cluster",
-      "is_new_tool": false,
-      "solved": 54,
-      "n_codes": 80,
-      "solved_frac": 0.675,
-      "median_time_s": 15.5225,
-      "geomean_time_s": 4.640116265823702,
-      "par2": 380900.9549999999,
       "rank": 2
     },
     {
