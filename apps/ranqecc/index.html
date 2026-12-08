@@ -15,8 +15,8 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="../../assets/css/theme.css" />
-  <link rel="stylesheet" href="styles.css?v=20261208r4" />
-  <meta name="ranqecc-release" content="20261208r4" />
+  <link rel="stylesheet" href="styles.css?v=20261208r5" />
+  <meta name="ranqecc-release" content="20261208r5" />
 </head>
 <body>
   <canvas id="Matrix" aria-hidden="true"></canvas>
@@ -165,11 +165,11 @@
               <thead>
                 <tr>
                   <th>Code</th>
-                  <th>A result</th>
-                  <th class="num">A time</th>
-                  <th>B result</th>
-                  <th class="num">B time</th>
-                  <th>Edge</th>
+                  <th title="A result">A</th>
+                  <th class="num" title="A time">tA</th>
+                  <th title="B result">B</th>
+                  <th class="num" title="B time">tB</th>
+                  <th title="Head-to-head edge">Edge</th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -309,6 +309,6 @@
     import { initMatrixRain } from '../../assets/js/matrix.js';
     initMatrixRain('Matrix', { color: '#22d3ee', fontSize: 13, intervalMs: 42, opacity: 0.18 });
   </script>
-  <script src="app.js?v=20261208r4" defer></script>
+  <script src="app.js?v=20261208r5" defer></script>
 </body>
 </html>

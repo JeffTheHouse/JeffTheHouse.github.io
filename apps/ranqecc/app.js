@@ -2,7 +2,7 @@
   "use strict";
 
   // Keep in sync with index.html asset query, RELEASE, and data/version.json.
-  const RELEASE = "20261208r4";
+  const RELEASE = "20261208r5";
   const asset = (path) => `${path}?v=${encodeURIComponent(RELEASE)}`;
 
   const state = {
