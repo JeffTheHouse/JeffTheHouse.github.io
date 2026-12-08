@@ -2,7 +2,7 @@
   "use strict";
 
   // Keep in sync with index.html asset query, RELEASE, and data/version.json.
-  const RELEASE = "20261208r2";
+  const RELEASE = "20261208r3";
   const asset = (path) => `${path}?v=${encodeURIComponent(RELEASE)}`;
 
   const state = {
@@ -221,6 +221,29 @@
     state.cmpB = bSel.value;
   }
 
+  function cmpResultCell(run) {
+    if (!run) return "—";
+    const value = run.result ?? "—";
+    return `${escapeHtml(String(value))} ${kindBadge(run.result_kind)}`;
+  }
+
+  function cmpTimeCell(run, ok) {
+    if (ok) return fmtTime(run.time_s);
+    if (!run) return "—";
+    const s = (run.status || "").toLowerCase();
+    if (s === "timeout") return `<span class="cmp-miss" title="timeout">t/o</span>`;
+    if (s === "error" || s === "fail" || s === "failed") {
+      return `<span class="cmp-miss" title="${escapeHtml(run.status)}">err</span>`;
+    }
+    if (run.timing_status === "missing_wall_time") {
+      return `<span class="cmp-miss" title="no wall time">n/a</span>`;
+    }
+    if (run.time_s != null && !Number.isNaN(run.time_s)) {
+      return `<span class="cmp-miss" title="outside eligibility budget">${fmtTime(run.time_s)}</span>`;
+    }
+    return "—";
+  }
+
   function renderCompare() {
     const summary = $("#cmpSummary");
     const tbody = $("#compareTable tbody");
@@ -333,16 +356,12 @@
               : r.edge === "value split"
                 ? "edge-split"
                 : "edge-tie";
-        const aRes = r.runA?.result ?? "—";
-        const bRes = r.runB?.result ?? "—";
-        const aTime = r.aOk ? fmtTime(r.runA.time_s) : r.runA ? statusBadge(r.runA.status, r.runA.timing_status) : "—";
-        const bTime = r.bOk ? fmtTime(r.runB.time_s) : r.runB ? statusBadge(r.runB.status, r.runB.timing_status) : "—";
         return `<tr data-stem="${escapeHtml(r.stem)}">
           <td><span class="mono">${escapeHtml(r.stem)}</span></td>
-          <td>${escapeHtml(String(aRes))} ${kindBadge(r.runA?.result_kind)}</td>
-          <td class="num">${aTime}</td>
-          <td>${escapeHtml(String(bRes))} ${kindBadge(r.runB?.result_kind)}</td>
-          <td class="num">${bTime}</td>
+          <td>${cmpResultCell(r.runA)}</td>
+          <td class="num">${cmpTimeCell(r.runA, r.aOk)}</td>
+          <td>${cmpResultCell(r.runB)}</td>
+          <td class="num">${cmpTimeCell(r.runB, r.bOk)}</td>
           <td><span class="${edgeClass}">${escapeHtml(r.edge)}</span></td>
         </tr>`;
       })

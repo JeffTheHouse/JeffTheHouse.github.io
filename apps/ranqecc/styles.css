@@ -178,6 +178,64 @@ h1.ran-title.display-title {
   min-width: 180px;
 }
 
+/* Compare: stack selectors so long config names are fully readable */
+#compare .control-bar {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#compare .control-field,
+#compare .control-field.grow {
+  width: 100%;
+  min-width: 0;
+}
+
+#compare .input-field {
+  width: 100%;
+  min-width: 0;
+}
+
+#compare .cmp-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  #compare .cmp-tools {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cmp-miss {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+#compare .table-scroll {
+  overflow-x: auto;
+}
+
+#compare .data-table {
+  min-width: 560px;
+}
+
+#compare .data-table th:first-child,
+#compare .data-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #07110d;
+  box-shadow: 4px 0 8px rgba(0, 0, 0, 0.25);
+}
+
+#compare .data-table th.num,
+#compare .data-table td.num {
+  white-space: nowrap;
+  width: 4.5rem;
+}
+
 .control-label {
   font-family: var(--font-mono);
   font-size: 0.72rem;
