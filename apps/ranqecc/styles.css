@@ -110,6 +110,54 @@ h1.ran-title.display-title {
   font-size: 0.92rem;
 }
 
+.cmp-summary {
+  justify-content: flex-start;
+  margin: 0 0 0.85rem;
+}
+
+.cmp-summary .chip {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.cmp-summary .chip.cmp-a {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+.cmp-summary .chip.cmp-b {
+  border-color: rgba(251, 146, 60, 0.55);
+  color: #fdba74;
+}
+
+.cmp-summary .chip.cmp-tie {
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+.edge-a {
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.edge-b {
+  color: #fdba74;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.edge-tie {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.edge-split {
+  color: #f472b6;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
 .control-bar {
   display: flex;
   flex-wrap: wrap;

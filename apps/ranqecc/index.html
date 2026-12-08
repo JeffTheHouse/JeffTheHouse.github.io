@@ -15,8 +15,8 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="../../assets/css/theme.css" />
-  <link rel="stylesheet" href="styles.css?v=20261208r1" />
-  <meta name="ranqecc-release" content="20261208r1" />
+  <link rel="stylesheet" href="styles.css?v=20261208r2" />
+  <meta name="ranqecc-release" content="20261208r2" />
 </head>
 <body>
   <canvas id="Matrix" aria-hidden="true"></canvas>
@@ -52,6 +52,7 @@
         </div>
         <nav class="ran-mini-nav" aria-label="On this page">
           <a href="#leaderboard">Leaderboard</a>
+          <a href="#compare">Compare</a>
           <a href="#challenges">Unresolved</a>
           <a href="#explore">Explore</a>
           <a href="#submit">Submit</a>
@@ -119,6 +120,59 @@
             <p class="muted chart-note">Same filtered selection as the table (top 6). Cumulative exact solves vs wall-clock time (log scale).</p>
           </div>
           <canvas id="cactusChart" width="960" height="360" aria-label="Cactus plot of solved instances"></canvas>
+        </div>
+      </section>
+
+      <section class="ran-section" id="compare">
+        <div class="ran-section-head">
+          <h2 class="section-heading" style="margin: 0;">Compare two tools</h2>
+          <p class="muted ran-section-note">
+            Head-to-head on the shared suite. Eligibility matches the leaderboard budget:
+            exact solve with recorded time ≤ budget counts; otherwise timeout / unsolved.
+            Pick two executable configurations (solver + strategy + target).
+          </p>
+        </div>
+
+        <div class="control-bar">
+          <label class="control-field grow">
+            <span class="control-label">Tool A</span>
+            <select id="cmpA" class="input-field"></select>
+          </label>
+          <label class="control-field grow">
+            <span class="control-label">Tool B</span>
+            <select id="cmpB" class="input-field"></select>
+          </label>
+          <label class="control-field">
+            <span class="control-label">Show</span>
+            <select id="cmpFilter" class="input-field">
+              <option value="all">All codes</option>
+              <option value="diff">Disagreements / edges</option>
+              <option value="a_only">A only</option>
+              <option value="b_only">B only</option>
+              <option value="both">Both solved</option>
+              <option value="neither">Neither solved</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="chip-row cmp-summary" id="cmpSummary" aria-live="polite"></div>
+
+        <div class="panel table-panel">
+          <div class="table-scroll">
+            <table class="data-table" id="compareTable">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>A result</th>
+                  <th class="num">A time</th>
+                  <th>B result</th>
+                  <th class="num">B time</th>
+                  <th>Edge</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -253,6 +307,6 @@
     import { initMatrixRain } from '../../assets/js/matrix.js';
     initMatrixRain('Matrix', { color: '#22d3ee', fontSize: 13, intervalMs: 42, opacity: 0.18 });
   </script>
-  <script src="app.js?v=20261208r1" defer></script>
+  <script src="app.js?v=20261208r2" defer></script>
 </body>
 </html>

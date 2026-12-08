@@ -2,7 +2,7 @@
   "use strict";
 
   // Keep in sync with index.html asset query, RELEASE, and data/version.json.
-  const RELEASE = "20261208r1";
+  const RELEASE = "20261208r2";
   const asset = (path) => `${path}?v=${encodeURIComponent(RELEASE)}`;
 
   const state = {
@@ -17,6 +17,9 @@
     family: "all",
     search: "",
     selected: null,
+    cmpA: null,
+    cmpB: null,
+    cmpFilter: "all",
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -98,6 +101,264 @@
 
   function budgetSeconds() {
     return Number(state.lbBudget) || state.leaderboard.primary_budget_s || 7200;
+  }
+
+  function configKey(solver, strategy, target) {
+    return `${solver}::${strategy || "—"}::${target || "d"}`;
+  }
+
+  function parseConfigKey(key) {
+    const [solver, strategy, target] = String(key || "").split("::");
+    return { solver, strategy, target: target || "d" };
+  }
+
+  function configLabel(solver, strategy, target) {
+    const t = target && target !== "d" ? ` · ${target}` : "";
+    return `${solver} / ${strategy || "—"}${t}`;
+  }
+
+  function listComparableConfigs() {
+    const seen = new Map();
+    for (const code of state.benchmark.codes) {
+      for (const r of code.runs) {
+        const key = configKey(r.solver, r.strategy, r.target || "d");
+        if (!seen.has(key)) {
+          seen.set(key, {
+            key,
+            solver: r.solver,
+            strategy: r.strategy,
+            target: r.target || "d",
+            paradigm: r.paradigm,
+            is_new_tool: !!r.is_new_tool,
+            label: configLabel(r.solver, r.strategy, r.target || "d"),
+          });
+        }
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  function runForConfig(code, cfg) {
+    return code.runs.find(
+      (r) =>
+        r.solver === cfg.solver &&
+        r.strategy === cfg.strategy &&
+        (r.target || "d") === (cfg.target || "d")
+    );
+  }
+
+  function isEligibleSolve(run, budget) {
+    if (!run) return false;
+    if (run.status !== "ok" || run.result_kind !== "exact") return false;
+    if (run.time_s == null || Number.isNaN(run.time_s)) return false;
+    return run.time_s <= budget + 1e-9;
+  }
+
+  function compareOutcome(runA, runB, budget) {
+    const aOk = isEligibleSolve(runA, budget);
+    const bOk = isEligibleSolve(runB, budget);
+    let edge = "—";
+    if (aOk && !bOk) edge = "A only";
+    else if (!aOk && bOk) edge = "B only";
+    else if (!aOk && !bOk) edge = "neither";
+    else if (aOk && bOk) {
+      const ta = runA.time_s;
+      const tb = runB.time_s;
+      if (Math.abs(ta - tb) < 1e-6) edge = "tie";
+      else if (ta < tb) edge = "A faster";
+      else edge = "B faster";
+      // Flag incompatible exact claims (same target)
+      if (
+        runA.result_value != null &&
+        runB.result_value != null &&
+        runA.result_value !== runB.result_value &&
+        (runA.target || "d") === (runB.target || "d")
+      ) {
+        edge = "value split";
+      }
+    }
+    return { aOk, bOk, edge };
+  }
+
+  function fillCompareSelectors() {
+    const configs = listComparableConfigs();
+    const aSel = $("#cmpA");
+    const bSel = $("#cmpB");
+    if (!aSel || !bSel || !configs.length) return;
+
+    const preferred = [
+      "maxcdcl::maxsat::d",
+      "cd-gurobi::GurobiDist::dZ",
+      "cd-m4ri-cc::dist_m4ri_CC::dZ",
+      "distqldpc-cc::cc::d",
+      "open-wbo::maxsat::d",
+    ];
+    if (!state.cmpA) {
+      state.cmpA = preferred.find((k) => configs.some((c) => c.key === k)) || configs[0].key;
+    }
+    if (!state.cmpB) {
+      state.cmpB =
+        preferred.find((k) => k !== state.cmpA && configs.some((c) => c.key === k)) ||
+        configs.find((c) => c.key !== state.cmpA)?.key ||
+        configs[0].key;
+    }
+
+    const opts = configs
+      .map(
+        (c) =>
+          `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label)}${
+            c.is_new_tool ? " · new" : ""
+          }</option>`
+      )
+      .join("");
+    aSel.innerHTML = opts;
+    bSel.innerHTML = opts;
+    aSel.value = state.cmpA;
+    bSel.value = state.cmpB;
+    if (!aSel.value) aSel.value = configs[0].key;
+    if (!bSel.value) bSel.value = configs.find((c) => c.key !== aSel.value)?.key || configs[0].key;
+    state.cmpA = aSel.value;
+    state.cmpB = bSel.value;
+  }
+
+  function renderCompare() {
+    const summary = $("#cmpSummary");
+    const tbody = $("#compareTable tbody");
+    if (!summary || !tbody || !state.benchmark) return;
+
+    const cfgA = parseConfigKey(state.cmpA);
+    const cfgB = parseConfigKey(state.cmpB);
+    const budget = budgetSeconds();
+
+    if (!cfgA.solver || !cfgB.solver) {
+      summary.innerHTML = `<span class="chip">Select two tools to compare.</span>`;
+      tbody.innerHTML = "";
+      return;
+    }
+    if (state.cmpA === state.cmpB) {
+      summary.innerHTML = `<span class="chip">Pick two different configurations.</span>`;
+      tbody.innerHTML = "";
+      return;
+    }
+
+    const rows = [];
+    let aOnly = 0;
+    let bOnly = 0;
+    let both = 0;
+    let neither = 0;
+    let aFaster = 0;
+    let bFaster = 0;
+    let ties = 0;
+    let splits = 0;
+
+    for (const code of state.benchmark.codes) {
+      const runA = runForConfig(code, cfgA);
+      const runB = runForConfig(code, cfgB);
+      const { aOk, bOk, edge } = compareOutcome(runA, runB, budget);
+      if (edge === "A only") aOnly += 1;
+      else if (edge === "B only") bOnly += 1;
+      else if (edge === "neither") neither += 1;
+      else if (edge === "A faster") {
+        both += 1;
+        aFaster += 1;
+      } else if (edge === "B faster") {
+        both += 1;
+        bFaster += 1;
+      } else if (edge === "tie") {
+        both += 1;
+        ties += 1;
+      } else if (edge === "value split") {
+        both += 1;
+        splits += 1;
+      }
+
+      rows.push({
+        stem: code.stem,
+        family: code.family,
+        runA,
+        runB,
+        aOk,
+        bOk,
+        edge,
+      });
+    }
+
+    summary.innerHTML = [
+      `<span class="chip cmp-a">A ${escapeHtml(configLabel(cfgA.solver, cfgA.strategy, cfgA.target))}</span>`,
+      `<span class="chip cmp-b">B ${escapeHtml(configLabel(cfgB.solver, cfgB.strategy, cfgB.target))}</span>`,
+      `<span class="chip">budget ${budget}s</span>`,
+      `<span class="chip cmp-a">A only ${aOnly}</span>`,
+      `<span class="chip cmp-b">B only ${bOnly}</span>`,
+      `<span class="chip cmp-tie">both ${both}</span>`,
+      `<span class="chip">neither ${neither}</span>`,
+      `<span class="chip cmp-a">A faster ${aFaster}</span>`,
+      `<span class="chip cmp-b">B faster ${bFaster}</span>`,
+      ties ? `<span class="chip cmp-tie">ties ${ties}</span>` : "",
+      splits ? `<span class="chip">value splits ${splits}</span>` : "",
+    ]
+      .filter(Boolean)
+      .join("");
+
+    const filter = state.cmpFilter || "all";
+    const visible = rows.filter((r) => {
+      if (filter === "all") return true;
+      if (filter === "a_only") return r.edge === "A only";
+      if (filter === "b_only") return r.edge === "B only";
+      if (filter === "both") return r.aOk && r.bOk;
+      if (filter === "neither") return r.edge === "neither";
+      if (filter === "diff") {
+        return (
+          r.edge === "A only" ||
+          r.edge === "B only" ||
+          r.edge === "A faster" ||
+          r.edge === "B faster" ||
+          r.edge === "value split"
+        );
+      }
+      return true;
+    });
+
+    if (!visible.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">No codes match this filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = visible
+      .map((r) => {
+        const edgeClass =
+          r.edge === "A only" || r.edge === "A faster"
+            ? "edge-a"
+            : r.edge === "B only" || r.edge === "B faster"
+              ? "edge-b"
+              : r.edge === "value split"
+                ? "edge-split"
+                : "edge-tie";
+        const aRes = r.runA?.result ?? "—";
+        const bRes = r.runB?.result ?? "—";
+        const aTime = r.aOk ? fmtTime(r.runA.time_s) : r.runA ? statusBadge(r.runA.status, r.runA.timing_status) : "—";
+        const bTime = r.bOk ? fmtTime(r.runB.time_s) : r.runB ? statusBadge(r.runB.status, r.runB.timing_status) : "—";
+        return `<tr data-stem="${escapeHtml(r.stem)}">
+          <td><span class="mono">${escapeHtml(r.stem)}</span></td>
+          <td>${escapeHtml(String(aRes))} ${kindBadge(r.runA?.result_kind)}</td>
+          <td class="num">${aTime}</td>
+          <td>${escapeHtml(String(bRes))} ${kindBadge(r.runB?.result_kind)}</td>
+          <td class="num">${bTime}</td>
+          <td><span class="${edgeClass}">${escapeHtml(r.edge)}</span></td>
+        </tr>`;
+      })
+      .join("");
+
+    tbody.querySelectorAll("tr[data-stem]").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        state.exploreMode = "codes";
+        syncExploreModeButtons();
+        state.search = tr.dataset.stem || "";
+        $("#exploreSearch").value = state.search;
+        renderExplore();
+        showCodeDetail(tr.dataset.stem);
+        document.getElementById("explore")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
   }
 
   async function loadData() {
@@ -200,6 +461,8 @@
         .join("");
       budgetSel.value = state.lbBudget;
     }
+
+    fillCompareSelectors();
   }
 
   function currentLbRows() {
@@ -992,6 +1255,7 @@
         state.lbBudget = e.target.value;
         renderChips();
         renderLeaderboard();
+        renderCompare();
         if (state.exploreMode === "tools") renderExplore();
         if (state.selected?.kind === "tool") {
           showToolDetail(state.selected.id, {
@@ -1000,6 +1264,28 @@
             fromMode: state.selected.fromMode,
           });
         }
+      });
+    }
+
+    const cmpA = $("#cmpA");
+    const cmpB = $("#cmpB");
+    const cmpFilter = $("#cmpFilter");
+    if (cmpA) {
+      cmpA.addEventListener("change", (e) => {
+        state.cmpA = e.target.value;
+        renderCompare();
+      });
+    }
+    if (cmpB) {
+      cmpB.addEventListener("change", (e) => {
+        state.cmpB = e.target.value;
+        renderCompare();
+      });
+    }
+    if (cmpFilter) {
+      cmpFilter.addEventListener("change", (e) => {
+        state.cmpFilter = e.target.value;
+        renderCompare();
       });
     }
 
@@ -1039,6 +1325,7 @@
     bindControls();
     syncExploreModeButtons();
     renderLeaderboard();
+    renderCompare();
     renderChallenges();
     renderExplore();
     renderProvenance();
