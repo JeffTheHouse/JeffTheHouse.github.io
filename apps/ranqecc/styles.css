@@ -218,7 +218,14 @@ h1.ran-title.display-title {
 }
 
 #compare .data-table {
-  min-width: 560px;
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+
+#compare .data-table th,
+#compare .data-table td {
+  padding: 0.45rem 0.4rem;
 }
 
 #compare .data-table th:first-child,
@@ -226,14 +233,34 @@ h1.ran-title.display-title {
   position: sticky;
   left: 0;
   z-index: 1;
+  width: 28%;
   background: #07110d;
   box-shadow: 4px 0 8px rgba(0, 0, 0, 0.25);
+}
+
+#compare .data-table td:first-child .mono {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#compare .data-table th:nth-child(2),
+#compare .data-table td:nth-child(2),
+#compare .data-table th:nth-child(4),
+#compare .data-table td:nth-child(4) {
+  width: 14%;
 }
 
 #compare .data-table th.num,
 #compare .data-table td.num {
   white-space: nowrap;
-  width: 4.5rem;
+  width: 12%;
+}
+
+#compare .data-table th:last-child,
+#compare .data-table td:last-child {
+  width: 16%;
 }
 
 .control-label {

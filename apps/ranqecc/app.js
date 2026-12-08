@@ -2,7 +2,7 @@
   "use strict";
 
   // Keep in sync with index.html asset query, RELEASE, and data/version.json.
-  const RELEASE = "20261208r3";
+  const RELEASE = "20261208r4";
   const asset = (path) => `${path}?v=${encodeURIComponent(RELEASE)}`;
 
   const state = {
@@ -224,6 +224,8 @@
   function cmpResultCell(run) {
     if (!run) return "—";
     const value = run.result ?? "—";
+    // Keep exact cells compact so B columns stay on-screen on narrow layouts.
+    if (run.result_kind === "exact") return `<span title="exact">${escapeHtml(String(value))}</span>`;
     return `${escapeHtml(String(value))} ${kindBadge(run.result_kind)}`;
   }
 
