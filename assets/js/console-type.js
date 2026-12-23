@@ -32,6 +32,13 @@ export function typeConsole(root, options = {}) {
     return { el, promptEl, textEl };
   });
 
+  const sentenceOf = (line) => {
+    if (prompt && line.startsWith(prompt)) {
+      return line.slice(prompt.length).replace(/^\s+/, '');
+    }
+    return line;
+  };
+
   const showPrompt = (line) => {
     line.promptEl.textContent = prompt ? `${prompt} ` : '';
   };
@@ -39,7 +46,7 @@ export function typeConsole(root, options = {}) {
   const revealAll = () => {
     lineEls.forEach((line, i) => {
       showPrompt(line);
-      line.textEl.textContent = lines[i];
+      line.textEl.textContent = sentenceOf(lines[i]);
       line.el.classList.remove('typing');
       line.el.classList.add('done');
     });
@@ -74,8 +81,9 @@ export function typeConsole(root, options = {}) {
       line.el.classList.add('typing');
     }
 
-    if (charIndex <= lines[lineIndex].length) {
-      line.textEl.textContent = lines[lineIndex].slice(0, charIndex);
+    const sentence = sentenceOf(lines[lineIndex]);
+    if (charIndex <= sentence.length) {
+      line.textEl.textContent = sentence.slice(0, charIndex);
       charIndex += 1;
       timer = window.setTimeout(tick, charMs);
       return;

@@ -196,7 +196,9 @@
     }
 
     .console-line.typing .console-text::after,
-    .console-line.cursor .console-text::after {
+    .console-line.cursor .console-text::after,
+    .console-line.typing:not(:has(.console-text))::after,
+    .console-line.cursor:not(:has(.console-text))::after {
       content: "";
       display: inline-block;
       width: 0.55em;
@@ -336,7 +338,9 @@
       .pill-link:hover .pill-canvas,
       .pill-link:focus-visible .pill-canvas { transform: scale(1.05); }
       .console-line.typing .console-text::after,
-      .console-line.cursor .console-text::after { animation: none; }
+      .console-line.cursor .console-text::after,
+      .console-line.typing:not(:has(.console-text))::after,
+      .console-line.cursor:not(:has(.console-text))::after { animation: none; }
       .console-shell.booting { visibility: visible; }
       .win98-zoom { display: none; }
       .pill-choices,
@@ -403,7 +407,7 @@
   <script type="module">
     import { initMatrixRain } from './assets/js/matrix.js';
     import { initPS1Pills } from './assets/js/ps1-pills.js';
-    import { typeConsole } from './assets/js/console-type.js';
+    import { typeConsole } from './assets/js/console-type.js?v=20261223';
 
     initMatrixRain('Matrix', { color: '#00ff41', fontSize: 13, intervalMs: 32, opacity: 0.65 });
     initPS1Pills('.pill-canvas');
@@ -471,6 +475,8 @@
           box.removeAttribute('inert');
           box.classList.add('ready');
           choices.classList.add('ready');
+          const last = document.querySelector('.console-line:last-child');
+          if (last) last.classList.add('cursor');
         },
       });
 
