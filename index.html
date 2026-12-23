@@ -23,27 +23,85 @@
     }
 
     .hero-box {
-      max-width: 620px;
+      max-width: 760px;
       width: 100%;
       background: rgba(5, 8, 7, 0.92);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 2.75rem 2rem;
+      padding: 2.25rem 2rem 2.5rem;
       box-shadow: 0 0 40px rgba(0, 255, 65, 0.12);
     }
 
-    .hero-title {
-      font-size: clamp(2.8rem, 7vw, 4.25rem);
-      color: var(--matrix-green);
-      text-shadow: 0 0 18px rgba(0, 255, 65, 0.4);
-      margin-bottom: 0.75rem;
+    .console-shell {
+      text-align: left;
+      margin: 0 0 1.75rem;
+      padding: 1rem 1.1rem 1.15rem;
+      border: 1px solid rgba(0, 255, 65, 0.38);
+      border-radius: 8px;
+      background: rgba(0, 12, 4, 0.72);
+      box-shadow:
+        inset 0 0 24px rgba(0, 255, 65, 0.08),
+        0 0 18px rgba(0, 255, 65, 0.08);
+      cursor: pointer;
     }
 
-    .hero-subtitle {
+    .console-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid rgba(0, 255, 65, 0.22);
       font-family: var(--font-mono);
-      color: var(--text);
-      font-size: 1.05rem;
-      margin: 0 0 2rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      color: var(--matrix-green);
+      text-shadow: 0 0 10px rgba(0, 255, 65, 0.35);
+    }
+
+    .console-user {
+      font-weight: 700;
+    }
+
+    .console-hint {
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      letter-spacing: 0;
+    }
+
+    .console-body {
+      min-height: 8.4rem;
+      font-family: var(--font-mono);
+      font-size: clamp(0.92rem, 2.4vw, 1.05rem);
+      line-height: 1.7;
+      color: var(--matrix-green);
+      text-shadow: 0 0 8px rgba(0, 255, 65, 0.28);
+    }
+
+    .console-line {
+      margin: 0 0 0.15rem;
+      min-height: 1.7em;
+    }
+
+    .console-line.typing::after,
+    .console-line.cursor::after {
+      content: "";
+      display: inline-block;
+      width: 0.55em;
+      height: 1em;
+      margin-left: 0.12em;
+      vertical-align: -0.12em;
+      background: var(--matrix-green);
+      animation: console-blink 0.9s steps(1) infinite;
+    }
+
+    .console-line.done::after {
+      content: none;
+    }
+
+    @keyframes console-blink {
+      50% { opacity: 0; }
     }
 
     .pill-choices {
@@ -51,6 +109,16 @@
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 1.75rem 1.25rem;
       margin-bottom: 1.75rem;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .pill-choices.ready {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
     }
 
     .pill-option {
@@ -149,10 +217,22 @@
       50% { transform: translateY(-10px); }
     }
 
+    @media (max-width: 540px) {
+      .console-head { flex-wrap: wrap; }
+      .console-hint { width: 100%; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .pill-canvas { animation: none; }
       .pill-link:hover .pill-canvas,
       .pill-link:focus-visible .pill-canvas { transform: scale(1.05); }
+      .console-line.typing::after,
+      .console-line.cursor::after { animation: none; }
+      .pill-choices {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
     }
   </style>
 </head>
@@ -161,10 +241,15 @@
 
   <main class="page-shell hero-center">
     <section class="hero-box">
-      <h1 class="display-title hero-title">Welcome</h1>
-      <p class="hero-subtitle">Choose wisely, there is no turning back.</p>
+      <div class="console-shell" id="console-shell" tabindex="0" role="status" aria-live="polite">
+        <div class="console-head">
+          <span class="console-user">S.M.R.J@JeffTheHouse</span>
+          <span class="console-hint">click to skip</span>
+        </div>
+        <div class="console-body" id="console-body"></div>
+      </div>
 
-      <div class="pill-choices">
+      <div class="pill-choices" id="pill-choices">
         <a href="blue.html" class="pill-link pill-option" aria-label="Blue Pill — Portfolio, research and repositories">
           <div class="pill-stage">
             <canvas class="pill-canvas" width="200" height="96" data-hue="217" data-speed="1" aria-hidden="true"></canvas>
@@ -199,8 +284,38 @@
   <script type="module">
     import { initMatrixRain } from './assets/js/matrix.js';
     import { initPS1Pills } from './assets/js/ps1-pills.js';
+    import { typeConsole } from './assets/js/console-type.js';
+
     initMatrixRain('Matrix', { color: '#00ff41', fontSize: 13, intervalMs: 32, opacity: 0.65 });
     initPS1Pills('.pill-canvas');
+
+    const choices = document.getElementById('pill-choices');
+    const shell = document.getElementById('console-shell');
+    const hint = shell.querySelector('.console-hint');
+
+    const typer = typeConsole(document.getElementById('console-body'), {
+      lines: [
+        "You're right on time.",
+        'You can learn the ways of Seyed Mohammad Reza Jafari in and out here.',
+        'Choose wisely.',
+        'There is no way back.',
+      ],
+      onDone() {
+        choices.classList.add('ready');
+        if (hint) hint.hidden = true;
+        const last = document.querySelector('.console-line:last-child');
+        if (last) last.classList.add('cursor');
+      },
+    });
+
+    const skip = () => typer.skip();
+    shell.addEventListener('click', skip);
+    shell.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        skip();
+      }
+    });
   </script>
 </body>
 </html>
