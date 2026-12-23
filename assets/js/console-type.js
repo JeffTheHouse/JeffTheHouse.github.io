@@ -1,16 +1,19 @@
 /**
  * Type console lines one character at a time.
+ * The prompt is shown immediately; only the sentence is typed.
  * @param {HTMLElement} root
  * @param {object} [options]
+ * @param {string} [options.prompt]
  * @param {string[]} options.lines
- * @param {number} [options.charMs=38]
- * @param {number} [options.linePauseMs=420]
+ * @param {number} [options.charMs=78]
+ * @param {number} [options.linePauseMs=560]
  * @param {() => void} [options.onDone]
  */
 export function typeConsole(root, options = {}) {
+  const prompt = options.prompt || '';
   const lines = options.lines || [];
-  const charMs = options.charMs ?? 38;
-  const linePauseMs = options.linePauseMs ?? 420;
+  const charMs = options.charMs ?? 78;
+  const linePauseMs = options.linePauseMs ?? 560;
   const onDone = options.onDone || (() => {});
 
   const reduceMotion =
@@ -20,15 +23,32 @@ export function typeConsole(root, options = {}) {
   const lineEls = lines.map(() => {
     const el = document.createElement('p');
     el.className = 'console-line';
+    const promptEl = document.createElement('span');
+    promptEl.className = 'console-prompt';
+    const textEl = document.createElement('span');
+    textEl.className = 'console-text';
+    el.append(promptEl, textEl);
     root.appendChild(el);
-    return el;
+    return { el, promptEl, textEl };
   });
 
-  if (reduceMotion || lines.length === 0) {
-    lineEls.forEach((el, i) => {
-      el.textContent = lines[i];
-      el.classList.add('done');
+  const showPrompt = (line) => {
+    line.promptEl.textContent = prompt ? `${prompt} ` : '';
+  };
+
+  const revealAll = () => {
+    lineEls.forEach((line, i) => {
+      showPrompt(line);
+      line.textEl.textContent = lines[i];
+      line.el.classList.remove('typing');
+      line.el.classList.add('done');
     });
+    const last = lineEls[lineEls.length - 1];
+    if (last) last.el.classList.add('cursor');
+  };
+
+  if (reduceMotion || lines.length === 0) {
+    revealAll();
     onDone();
     return { skip: () => {} };
   }
@@ -40,32 +60,34 @@ export function typeConsole(root, options = {}) {
 
   const finish = () => {
     if (timer) window.clearTimeout(timer);
-    lineEls.forEach((el, i) => {
-      el.textContent = lines[i];
-      el.classList.remove('typing');
-      el.classList.add('done');
-    });
+    revealAll();
     onDone();
   };
 
   const tick = () => {
     if (skipped) return;
-    const el = lineEls[lineIndex];
-    el.classList.add('typing');
+    const line = lineEls[lineIndex];
+
+    if (charIndex === 0) {
+      showPrompt(line);
+      line.textEl.textContent = '';
+      line.el.classList.add('typing');
+    }
 
     if (charIndex <= lines[lineIndex].length) {
-      el.textContent = lines[lineIndex].slice(0, charIndex);
+      line.textEl.textContent = lines[lineIndex].slice(0, charIndex);
       charIndex += 1;
       timer = window.setTimeout(tick, charMs);
       return;
     }
 
-    el.classList.remove('typing');
-    el.classList.add('done');
+    line.el.classList.remove('typing');
+    line.el.classList.add('done');
     lineIndex += 1;
     charIndex = 0;
 
     if (lineIndex >= lines.length) {
+      line.el.classList.add('cursor');
       onDone();
       return;
     }
